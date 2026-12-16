@@ -267,3 +267,14 @@ HTTP Request
 
 * **Swagger UI Adresi:** **`http://localhost:5185/swagger`**
 * Tüm REST API rotaları (`/api/users`, `/api/announcements`, `/api/auth` vb.) Swagger üzerinde şemaları, durum kodları ve parametreleriyle eksiksiz belgelenmiştir.
+
+---
+
+## 🎨 Tasarım
+
+Platformun görsel kimliği ve arayüz standartları iki temel dokümanda tanımlanmıştır:
+
+* **[brand.md](./brand.md):** Marka adı, misyon, ses tonu, metin tabanlı logo kuralları, WCAG AA uyumlu renk paleti, tipografi ve Bootstrap Icons ikonografi standartlarını içerir.
+* **[DESIGN.md](./DESIGN.md):** CSS değişken token'larını, bileşen kurallarını (navbar, footer, kartlar, formlar, tablolar, rozetler, uyarılar, boş durumlar), erişilebilirlik ilkelerini, responsive davranışları ve sayfa düzenlerini belgeler.
+
+[`src/Alumni.API/wwwroot/css/site.css`](./src/Alumni.API/wwwroot/css/site.css) dosyası bu tasarım sisteminin tek doğruluk kaynağıdır (`single source of truth`). `brand.md` ve `DESIGN.md`'de tanımlanan tüm renk, tipografi, boşluk, köşe yuvarlaklığı ve gölge token'larını `:root` CSS değişkenleri olarak barındırır; tüm Razor görünümleri (`Views/`) ve statik HTML sayfaları (`wwwroot/`) sayfa içi `<style>` blokları olmadan ortak `site.css` üzerinden aynı görsel bütünlüğü paylaşır.

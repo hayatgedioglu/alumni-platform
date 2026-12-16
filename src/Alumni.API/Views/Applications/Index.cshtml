@@ -1,99 +1,93 @@
 @model IEnumerable<Alumni.Domain.Entities.JobApplication>
 @{
-    Layout = null;
+    ViewData["Title"] = "Başvurular";
 }
 
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>İş Başvuruları - Alumni Platform</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <style>
-        body { background-color: #f4f6f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        .header-bar { background: linear-gradient(135deg, #134e5e 0%, #71b280 100%); color: #fff; padding: 1.5rem 0; margin-bottom: 2rem; }
-        .card { border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
-    </style>
-</head>
-<body>
-    <div class="header-bar">
-        <div class="container d-flex justify-content-between align-items-center">
-            <div>
-                <h2 class="mb-0">📥 İş ve Staj Başvuruları</h2>
-                <small class="opacity-75">Applications Dashboard (Homework UI)</small>
-            </div>
-            <div>
-                <a href="/job-postings" class="btn btn-outline-light btn-sm me-2">💼 İlanlar</a>
-                <a href="/users" class="btn btn-outline-light btn-sm me-2">👥 Kullanıcılar</a>
-                <a href="/swagger" class="btn btn-outline-light btn-sm">📘 Swagger</a>
-            </div>
+<div class="page-header">
+    <div>
+        <div class="page-eyebrow">
+            <i class="bi bi-inbox-fill" aria-hidden="true"></i>
+            <span>Kariyer Takibi</span>
         </div>
+        <h1 class="page-title">İş ve Staj Başvuruları</h1>
+        <p class="page-subtitle">Platform üzerinden yapılan tüm aday başvurularını ve güncel değerlendirme durumlarını izleyin.</p>
+    </div>
+    <div class="page-actions">
+        <a href="/job-postings" class="btn-al btn-al-primary">
+            <i class="bi bi-briefcase" aria-hidden="true"></i>
+            <span>Açık İlanları Gör</span>
+        </a>
+    </div>
+</div>
+
+<div class="al-card">
+    <div class="al-card-header">
+        <h2 class="al-card-title">
+            <i class="bi bi-list-check text-primary" aria-hidden="true"></i>
+            <span>Alınan Başvurular</span>
+        </h2>
+        <span class="al-badge al-badge-primary">@Model.Count() başvuru</span>
     </div>
 
-    <div class="container">
-        @if (TempData["SuccessMessage"] != null)
-        {
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                <strong>✓ Başarılı:</strong> @TempData["SuccessMessage"]
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    @if (!Model.Any())
+    {
+        <div class="empty-state">
+            <div class="empty-state-icon" aria-hidden="true">
+                <i class="bi bi-inbox"></i>
             </div>
-        }
-
-        <div class="card p-0 overflow-hidden">
-            <div class="card-header bg-white p-3 border-bottom d-flex justify-content-between align-items-center">
-                <span class="fw-bold">Alınan Başvurular (@Model.Count())</span>
-                <span class="badge bg-success">GET /applications</span>
-            </div>
-            @if (!Model.Any())
-            {
-                <div class="p-5 text-center text-muted">
-                    Henüz yapılmış bir başvuru bulunmuyor. <a href="/job-postings">İlanlara göz atarak</a> ilk başvuruyu yapabilirsiniz.
-                </div>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table table-hover mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>#ID</th>
-                                <th>Aday Bilgisi</th>
-                                <th>Pozisyon</th>
-                                <th>Şirket</th>
-                                <th>Tarih</th>
-                                <th>Durum</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var app in Model)
-                            {
-                                var badgeClass = app.Status switch
-                                {
-                                    "Kabul" => "bg-success",
-                                    "Mülakat" => "bg-info text-dark",
-                                    "İncelendi" => "bg-primary",
-                                    "Red" => "bg-danger",
-                                    _ => "bg-warning text-dark"
-                                };
-
-                                <tr>
-                                    <td class="fw-bold text-muted">#@app.Id</td>
-                                    <td>
-                                        <div class="fw-semibold">@app.ApplicantName</div>
-                                        <small class="text-muted"><code>@app.ApplicantEmail</code></small>
-                                    </td>
-                                    <td class="fw-semibold">@app.JobPosting?.Title</td>
-                                    <td><span class="badge bg-light text-dark border">@app.JobPosting?.Company?.Name</span></td>
-                                    <td class="small text-muted">@app.AppliedAt.ToString("dd.MM.yyyy HH:mm")</td>
-                                    <td><span class="badge @badgeClass">@app.Status</span></td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
+            <h3 class="empty-state-title">Henüz yapılmış bir başvuru bulunmuyor</h3>
+            <p class="empty-state-text">Açık iş ve staj ilanlarına göz atarak ilk başvurunuzu hemen oluşturabilirsiniz.</p>
+            <a href="/job-postings" class="btn-al btn-al-primary">
+                <i class="bi bi-briefcase" aria-hidden="true"></i>
+                <span>İlanlara Göz At</span>
+            </a>
         </div>
-    </div>
-</body>
-</html>
+    }
+    else
+    {
+        <div class="al-table-wrap">
+            <table class="al-table">
+                <thead>
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Aday Bilgisi</th>
+                        <th scope="col">Pozisyon</th>
+                        <th scope="col">Şirket</th>
+                        <th scope="col">Başvuru Tarihi</th>
+                        <th scope="col">Durum</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var app in Model)
+                    {
+                        var statusBadgeClass = app.Status switch
+                        {
+                            "Kabul" => "al-badge-success",
+                            "Mülakat" => "al-badge-info",
+                            "İncelendi" => "al-badge-primary",
+                            "Red" => "al-badge-danger",
+                            _ => "al-badge-warning"
+                        };
+
+                        <tr>
+                            <td class="fw-semibold text-muted">#@app.Id</td>
+                            <td>
+                                <div class="fw-semibold">@app.ApplicantName</div>
+                                <div class="small mt-1"><code>@app.ApplicantEmail</code></div>
+                            </td>
+                            <td class="fw-semibold">@app.JobPosting?.Title</td>
+                            <td>
+                                <span class="al-badge al-badge-neutral">
+                                    <i class="bi bi-building" aria-hidden="true"></i>
+                                    <span>@app.JobPosting?.Company?.Name</span>
+                                </span>
+                            </td>
+                            <td class="small text-muted text-nowrap">@app.AppliedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td><span class="al-badge @statusBadgeClass">@app.Status</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

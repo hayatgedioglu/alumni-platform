@@ -1,102 +1,94 @@
 @model IEnumerable<Alumni.Domain.Entities.JobPosting>
 @{
-    Layout = null;
+    ViewData["Title"] = "Kariyer & İlanlar";
 }
 
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>İş ve Staj İlanları - Alumni Platform</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <style>
-        body {
-            background-color: #f4f6f9;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-        }
-        .header-bar {
-            background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
-            color: #fff;
-            padding: 1.5rem 0;
-            margin-bottom: 2rem;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        }
-        .job-card {
-            border: none;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-            transition: transform 0.2s;
-            margin-bottom: 1.5rem;
-            background: #fff;
-        }
-        .job-card:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 6px 16px rgba(0,0,0,0.1);
-        }
-    </style>
-</head>
-<body>
-    <div class="header-bar">
-        <div class="container d-flex justify-content-between align-items-center">
-            <div>
-                <h2 class="mb-0">💼 İş ve Staj İlanları</h2>
-                <small class="opacity-75">Kariyer & İlan Portalı (Job Postings UI)</small>
+<div class="page-header">
+    <div>
+        <div class="page-eyebrow">
+            <i class="bi bi-briefcase-fill" aria-hidden="true"></i>
+            <span>Kariyer Portalı</span>
+        </div>
+        <h1 class="page-title">İş ve Staj İlanları</h1>
+        <p class="page-subtitle">Mezunlar ve öğrenciler için güncel açık pozisyonları inceleyin (@Model.Count() ilan).</p>
+    </div>
+    <div class="page-actions">
+        <a href="/applications" class="btn-al btn-al-secondary">
+            <i class="bi bi-inbox" aria-hidden="true"></i>
+            <span>Başvurular</span>
+        </a>
+        <a href="/job-postings/create" class="btn-al btn-al-primary">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            <span>Yeni İlan Ekle</span>
+        </a>
+    </div>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="al-card">
+        <div class="empty-state">
+            <div class="empty-state-icon" aria-hidden="true">
+                <i class="bi bi-briefcase"></i>
             </div>
-            <div>
-                <a href="/applications" class="btn btn-outline-light btn-sm me-2">📥 Başvurularım</a>
-                <a href="/job-postings/create" class="btn btn-warning btn-sm me-2">➕ Yeni İlan Ver</a>
-                <a href="/users" class="btn btn-outline-light btn-sm me-2">👥 Kullanıcılar</a>
-                <a href="/swagger" class="btn btn-outline-light btn-sm">📘 Swagger</a>
-            </div>
+            <h2 class="empty-state-title">Henüz açık ilan bulunmuyor</h2>
+            <p class="empty-state-text">Şirketiniz veya kurumunuz için yeni bir iş ya da staj ilanı yayınlayarak topluluğa ulaşabilirsiniz.</p>
+            <a href="/job-postings/create" class="btn-al btn-al-primary">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                <span>Yeni İlan Yayınla</span>
+            </a>
         </div>
     </div>
-
-    <div class="container">
-        @if (TempData["SuccessMessage"] != null)
+}
+else
+{
+    <div class="row g-4">
+        @foreach (var job in Model)
         {
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                <strong>✓ Başarılı:</strong> @TempData["SuccessMessage"]
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        }
+            <div class="col-md-6 col-lg-4">
+                <article class="al-card al-card-hover h-100 d-flex flex-column">
+                    <div class="al-card-body d-flex flex-column flex-grow-1">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <span class="al-badge al-badge-primary">@job.EmploymentType</span>
+                            <span class="al-badge al-badge-neutral">
+                                <i class="bi bi-building" aria-hidden="true"></i>
+                                <span>@job.Company?.Name</span>
+                            </span>
+                        </div>
 
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h4 class="mb-0 text-dark">Açık Pozisyonlar (@Model.Count())</h4>
-            <a href="/job-postings/create" class="btn btn-primary">➕ Yeni İlan Ekle</a>
-        </div>
+                        <h2 class="h5 fw-bold mb-2">
+                            <a href="/job-postings/@job.Id" class="text-decoration-none text-dark">@job.Title</a>
+                        </h2>
 
-        <div class="row">
-            @foreach (var job in Model)
-            {
-                <div class="col-md-6 col-lg-4">
-                    <div class="card job-card h-100">
-                        <div class="card-body p-4 d-flex flex-column justify-content-between">
-                            <div>
-                                <div class="d-flex justify-content-between align-items-start mb-2">
-                                    <span class="badge bg-primary">@job.EmploymentType</span>
-                                    <span class="badge bg-light text-dark border">@job.Company?.Name</span>
-                                </div>
-                                <h5 class="card-title fw-bold text-dark mt-2 mb-2">@job.Title</h5>
-                                <p class="text-muted small mb-2">📍 @job.Location</p>
-                                <p class="card-text text-secondary small" style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
-                                    @job.Description
-                                </p>
-                            </div>
-                            <div class="pt-3 border-top mt-3 d-flex justify-content-between align-items-center">
-                                <span class="fw-bold text-success small">@(job.SalaryRange ?? "Belirtilmedi")</span>
-                                <div>
-                                    <a href="/job-postings/@job.Id" class="btn btn-outline-secondary btn-sm me-1">İncele</a>
-                                    <a href="/job-postings/@job.Id/apply" class="btn btn-success btn-sm">Başvur</a>
-                                </div>
-                            </div>
+                        @if (!string.IsNullOrWhiteSpace(job.Location))
+                        {
+                            <p class="meta-item text-muted small mb-3">
+                                <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                                <span>@job.Location</span>
+                            </p>
+                        }
+
+                        @if (!string.IsNullOrWhiteSpace(job.Description))
+                        {
+                            <p class="text-muted small line-clamp-3 mb-0">@job.Description</p>
+                        }
+                        else
+                        {
+                            <p class="text-muted small fst-italic mb-0">İlan detaylarını incelemek için pozisyonu açabilirsiniz.</p>
+                        }
+                    </div>
+
+                    <div class="al-card-footer">
+                        <span class="small fw-semibold text-success">
+                            <i class="bi bi-cash-stack me-1" aria-hidden="true"></i>@(string.IsNullOrWhiteSpace(job.SalaryRange) ? "Belirtilmedi" : job.SalaryRange)
+                        </span>
+                        <div class="d-flex gap-2">
+                            <a href="/job-postings/@job.Id" class="btn-al btn-al-secondary btn-al-sm">İncele</a>
+                            <a href="/job-postings/@job.Id/apply" class="btn-al btn-al-primary btn-al-sm">Başvur</a>
                         </div>
                     </div>
-                </div>
-            }
-        </div>
+                </article>
+            </div>
+        }
     </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+}
