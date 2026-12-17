@@ -1,0 +1,181 @@
+@using Alumni.Business.Services
+@model Alumni.API.Models.AdminAuditLogsViewModel
+@{
+    ViewData["Title"] = "Denetim Kayıtları";
+
+    string ActionBadge(string action) => action switch
+    {
+        AuditActions.LoginSuccess => "al-badge-success",
+        AuditActions.LoginFailed => "al-badge-danger",
+        AuditActions.Logout => "al-badge-neutral",
+        AuditActions.Register => "al-badge-primary",
+        AuditActions.PasswordResetRequested => "al-badge-warning",
+        AuditActions.PasswordResetCompleted => "al-badge-success",
+        AuditActions.PasswordChanged => "al-badge-info",
+        AuditActions.RoleChanged => "al-badge-warning",
+        AuditActions.UserStatusChanged => "al-badge-warning",
+        AuditActions.AdminTestEmailSent => "al-badge-info",
+        _ => "al-badge-neutral"
+    };
+
+    string ActionLabel(string action) => action switch
+    {
+        AuditActions.LoginSuccess => "Başarılı Giriş",
+        AuditActions.LoginFailed => "Başarısız Giriş",
+        AuditActions.Logout => "Çıkış",
+        AuditActions.Register => "Yeni Kayıt",
+        AuditActions.PasswordResetRequested => "Şifre Sıfırlama Talebi",
+        AuditActions.PasswordResetCompleted => "Şifre Sıfırlama Tamamlandı",
+        AuditActions.PasswordChanged => "Şifre Değiştirildi",
+        AuditActions.RoleChanged => "Rol Değiştirildi",
+        AuditActions.UserStatusChanged => "Hesap Durumu Değişti",
+        AuditActions.AdminTestEmailSent => "Test Maili Gönderildi",
+        _ => action
+    };
+}
+
+<div class="page-header">
+    <div>
+        <div class="page-eyebrow">
+            <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+            <span>Admin Paneli</span>
+        </div>
+        <h1 class="page-title">Denetim Kayıtları (Audit Logs)</h1>
+        <p class="page-subtitle">Giriş, kayıt, şifre sıfırlama, rol değişiklikleri ve test e-postası olaylarını kronolojik olarak inceleyin.</p>
+    </div>
+    <div class="page-actions">
+        <a href="/Admin" class="btn-al btn-al-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Admin Paneline Dön</span>
+        </a>
+        <a href="/Admin/MailTest" class="btn-al btn-al-secondary">
+            <i class="bi bi-envelope-check" aria-hidden="true"></i>
+            <span>Mail Testi</span>
+        </a>
+    </div>
+</div>
+
+<!-- Filtre Çubuğu -->
+<div class="al-card mb-4">
+    <div class="al-card-body">
+        <form method="get" action="/Admin/AuditLogs" class="row g-3 align-items-end">
+            <div class="col-md-6 col-lg-5">
+                <label for="actionFilter" class="al-form-label">İşlem Türüne Göre Filtrele</label>
+                <select class="form-select" id="actionFilter" name="actionFilter">
+                    <option value="">Tüm İşlem Türleri</option>
+                    @foreach (var act in Model.AvailableActions)
+                    {
+                        <option value="@act" selected="@(Model.ActionFilter == act)">@ActionLabel(act) (@act)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4 col-lg-3 d-flex gap-2">
+                <button type="submit" class="btn-al btn-al-primary">
+                    <i class="bi bi-funnel" aria-hidden="true"></i>
+                    <span>Filtrele</span>
+                </button>
+                @if (!string.IsNullOrWhiteSpace(Model.ActionFilter))
+                {
+                    <a href="/Admin/AuditLogs" class="btn-al btn-al-secondary">Temizle</a>
+                }
+            </div>
+            <div class="col-md-2 col-lg-4 text-md-end">
+                <span class="al-badge al-badge-primary">Toplam @Model.TotalCount kayıt</span>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Kayıt Tablosu -->
+<div class="al-card">
+    <div class="al-card-header">
+        <h2 class="al-card-title">
+            <i class="bi bi-journal-text text-primary" aria-hidden="true"></i>
+            <span>Sistem Olayları</span>
+        </h2>
+        <span class="small text-muted">Sayfa @Model.Page / @Model.TotalPages</span>
+    </div>
+
+    @if (!Model.Logs.Any())
+    {
+        <div class="empty-state">
+            <div class="empty-state-icon" aria-hidden="true">
+                <i class="bi bi-journal-text"></i>
+            </div>
+            <h3 class="empty-state-title">Kayıt bulunamadı</h3>
+            <p class="empty-state-text">Seçilen filtreye uygun denetim kaydı henüz oluşmamış.</p>
+            @if (!string.IsNullOrWhiteSpace(Model.ActionFilter))
+            {
+                <a href="/Admin/AuditLogs" class="btn-al btn-al-secondary btn-al-sm">Tüm Kayıtları Göster</a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="al-table-wrap">
+            <table class="al-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Tarih (UTC)</th>
+                        <th scope="col">İşlem</th>
+                        <th scope="col">Kullanıcı</th>
+                        <th scope="col">Detay</th>
+                        <th scope="col">IP Adresi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in Model.Logs)
+                    {
+                        <tr>
+                            <td class="small text-muted text-nowrap">@log.CreatedAt.ToString("dd.MM.yyyy HH:mm:ss")</td>
+                            <td>
+                                <span class="al-badge @ActionBadge(log.Action)">@ActionLabel(log.Action)</span>
+                            </td>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(log.UserEmail))
+                                {
+                                    <code>@log.UserEmail</code>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">—</span>
+                                }
+                                @if (log.UserId.HasValue)
+                                {
+                                    <span class="small text-muted ms-1">(#@log.UserId)</span>
+                                }
+                            </td>
+                            <td class="small">@(log.Details ?? "—")</td>
+                            <td class="small text-muted text-nowrap"><code>@(log.IpAddress ?? "—")</code></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="al-card-footer">
+                <div class="small text-muted">
+                    Sayfa <strong>@Model.Page</strong> / @Model.TotalPages (Toplam @Model.TotalCount kayıt)
+                </div>
+                <nav aria-label="Denetim kayıtları sayfalama" class="d-flex gap-2">
+                    @if (Model.Page > 1)
+                    {
+                        <a href="/Admin/AuditLogs?actionFilter=@Uri.EscapeDataString(Model.ActionFilter ?? "")&page=@(Model.Page - 1)" class="btn-al btn-al-secondary btn-al-sm">
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                            <span>Önceki</span>
+                        </a>
+                    }
+                    @if (Model.Page < Model.TotalPages)
+                    {
+                        <a href="/Admin/AuditLogs?actionFilter=@Uri.EscapeDataString(Model.ActionFilter ?? "")&page=@(Model.Page + 1)" class="btn-al btn-al-secondary btn-al-sm">
+                            <span>Sonraki</span>
+                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                        </a>
+                    }
+                </nav>
+            </div>
+        }
+    }
+</div>

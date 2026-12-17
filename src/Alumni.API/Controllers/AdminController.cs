@@ -18,15 +18,21 @@ public class AdminController : Controller
     private readonly IUserRepository _userRepository;
     private readonly AlumniDbContext _db;
     private readonly IAnnouncementStore _announcementStore;
+    private readonly IEmailService _emailService;
+    private readonly IAuditLogService _auditLogService;
 
     public AdminController(
         IUserRepository userRepository,
         AlumniDbContext db,
-        IAnnouncementStore announcementStore)
+        IAnnouncementStore announcementStore,
+        IEmailService emailService,
+        IAuditLogService auditLogService)
     {
         _userRepository = userRepository;
         _db = db;
         _announcementStore = announcementStore;
+        _emailService = emailService;
+        _auditLogService = auditLogService;
     }
 
     /// <summary>GET /Admin -> Yönetici özet paneli.</summary>
@@ -120,9 +126,17 @@ public class AdminController : Controller
             return RedirectToAction(nameof(Users));
         }
 
+        var previousRole = user.Role;
         user.Role = role;
         user.UpdatedAt = DateTime.UtcNow;
         await _userRepository.UpdateAsync(user);
+
+        await _auditLogService.LogAsync(
+            AuditActions.RoleChanged,
+            currentAdminId,
+            GetCurrentAdminEmail(),
+            $"Hedef kullanıcı: {user.Email} (#{user.Id}) | {previousRole} -> {role}",
+            GetClientIp());
 
         TempData["SuccessMessage"] = $"{user.FirstName} {user.LastName} kullanıcısının rolü '{role}' olarak güncellendi.";
         return RedirectToAction(nameof(Users));
@@ -151,9 +165,72 @@ public class AdminController : Controller
         user.UpdatedAt = DateTime.UtcNow;
         await _userRepository.UpdateAsync(user);
 
-        var durum = user.IsActive ? "aktif" : "pasif";
-        TempData["SuccessMessage"] = $"{user.FirstName} {user.LastName} hesabı {durum} duruma getirildi.";
+        var durum = user.IsActive ? "Aktif" : "Pasif";
+        await _auditLogService.LogAsync(
+            AuditActions.UserStatusChanged,
+            currentAdminId,
+            GetCurrentAdminEmail(),
+            $"Hedef kullanıcı: {user.Email} (#{user.Id}) | Yeni durum: {durum}",
+            GetClientIp());
+
+        TempData["SuccessMessage"] = $"{user.FirstName} {user.LastName} hesabı {durum.ToLowerInvariant()} duruma getirildi.";
         return RedirectToAction(nameof(Users));
+    }
+
+    /// <summary>GET /Admin/MailTest -> Admin test e-postası gönderim sayfası.</summary>
+    [HttpGet("MailTest")]
+    public IActionResult MailTest()
+    {
+        return View("~/Views/Admin/MailTest.cshtml", new AdminTestEmailViewModel());
+    }
+
+    /// <summary>POST /Admin/MailTest -> Girilen adrese test e-postası gönderir ve sonucu gösterir.</summary>
+    [HttpPost("MailTest")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MailTest([FromForm] AdminTestEmailViewModel model)
+    {
+        if (!ModelState.IsValid)
+            return View("~/Views/Admin/MailTest.cshtml", model);
+
+        var adminEmail = GetCurrentAdminEmail() ?? "admin@alumni.local";
+        var result = await _emailService.SendTestEmailAsync(model.RecipientEmail, adminEmail);
+
+        await _auditLogService.LogAsync(
+            AuditActions.AdminTestEmailSent,
+            GetCurrentAdminId(),
+            adminEmail,
+            $"Alıcı: {model.RecipientEmail} | Sonuç: {(result.Success ? "Başarılı" : "Başarısız")}",
+            GetClientIp());
+
+        model.SendAttempted = true;
+        model.SendSuccess = result.Success;
+        model.ResultMessage = result.Success
+            ? $"Test e-postası '{model.RecipientEmail}' adresine başarıyla gönderildi."
+            : result.ErrorMessage ?? "E-posta gönderilemedi.";
+
+        return View("~/Views/Admin/MailTest.cshtml", model);
+    }
+
+    /// <summary>GET /Admin/AuditLogs -> Denetim kayıtları listesi (filtre + sayfalama).</summary>
+    [HttpGet("AuditLogs")]
+    public async Task<IActionResult> AuditLogs([FromQuery] string? actionFilter, [FromQuery] int page = 1)
+    {
+        const int pageSize = 20;
+        var paged = await _auditLogService.GetLogsAsync(actionFilter, page, pageSize);
+        var distinctActions = await _auditLogService.GetDistinctActionsAsync();
+
+        var vm = new AdminAuditLogsViewModel
+        {
+            Logs = paged.Items,
+            AvailableActions = distinctActions,
+            ActionFilter = actionFilter,
+            Page = paged.Page,
+            PageSize = paged.PageSize,
+            TotalCount = paged.TotalCount,
+            TotalPages = paged.TotalPages
+        };
+
+        return View("~/Views/Admin/AuditLogs.cshtml", vm);
     }
 
     private int GetCurrentAdminId()
@@ -161,4 +238,8 @@ public class AdminController : Controller
         var idClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         return int.TryParse(idClaim, out var id) ? id : 0;
     }
+
+    private string? GetCurrentAdminEmail() => User.FindFirstValue(ClaimTypes.Email);
+
+    private string? GetClientIp() => HttpContext.Connection.RemoteIpAddress?.ToString();
 }

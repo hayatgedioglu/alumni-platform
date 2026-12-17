@@ -15,6 +15,8 @@ public class AlumniDbContext : DbContext
     public DbSet<EmploymentHistory> EmploymentHistories { get; set; }
     public DbSet<JobPosting> JobPostings { get; set; }
     public DbSet<JobApplication> JobApplications { get; set; }
+    public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
+    public DbSet<AuditLog> AuditLogs { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -121,6 +123,33 @@ public class AlumniDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(ja => ja.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // PasswordResetToken (Şifre Sıfırlama Tokenları)
+        modelBuilder.Entity<PasswordResetToken>(e =>
+        {
+            e.HasKey(t => t.Id);
+            e.HasIndex(t => t.TokenHash).IsUnique();
+            e.Property(t => t.TokenHash).HasMaxLength(128).IsRequired();
+            e.Property(t => t.ExpiresAt).IsRequired();
+            e.Property(t => t.CreatedAt).IsRequired();
+            e.HasOne(t => t.User)
+                .WithMany()
+                .HasForeignKey(t => t.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // AuditLog (Denetim Kayıtları)
+        modelBuilder.Entity<AuditLog>(e =>
+        {
+            e.HasKey(a => a.Id);
+            e.HasIndex(a => a.CreatedAt);
+            e.HasIndex(a => a.Action);
+            e.Property(a => a.UserEmail).HasMaxLength(256);
+            e.Property(a => a.Action).HasMaxLength(100).IsRequired();
+            e.Property(a => a.Details).HasMaxLength(500);
+            e.Property(a => a.IpAddress).HasMaxLength(64);
+            e.Property(a => a.CreatedAt).IsRequired();
         });
 
         // Seed Data

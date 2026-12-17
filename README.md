@@ -298,3 +298,35 @@ Platform, web arayüzü ve REST API için **Policy Scheme** tabanlı çift kimli
 > * **E-posta:** `admin@alumni.local`
 > * **Şifre:** `Admin123!`
 > *(Canlı/üretim ortamında bu hesabın şifresi mutlaka değiştirilmeli veya kaldırılmalıdır.)*
+
+---
+
+## 📧 Servis Katmanı
+
+İş mantığı servis arayüzleri `Alumni.Business` katmanında tanımlanır ve `Program.cs` içinde Dependency Injection (DI) konteynerine kaydedilir:
+
+### 1. E-Posta Servisi (`IEmailService` / `SmtpEmailService`)
+* **MailKit SMTP:** E-posta gönderimi `MailKit` kütüphanesi (`SmtpClient` + `MimeMessage`) ile Mailtrap SMTP üzerinden yapılır; `brand.md` renk paletine uygun kurumsal HTML şablonları kullanılır.
+* **Hata Dayanıklılığı:** SMTP bağlantı veya kimlik doğrulama hatasında uygulama çökmez; hata loglanır ve kullanıcıya gizli bilgi içermeyen anlaşılır bir bildirim gösterilir.
+* **Kayıtta Hoş Geldin Maili:** Web veya API üzerinden yeni kayıt olan her kullanıcıya adı, rolü ve giriş bağlantısını içeren hoş geldin e-postası gönderilir (mail gönderilemese bile kayıt başarılı sayılır).
+* **Admin Mail Testi (`/Admin/MailTest`):** Yalnızca `Admin` rolünün erişebildiği test ekranından herhangi bir adrese test e-postası gönderilerek SMTP bağlantısı doğrulanabilir.
+
+#### User Secrets ile Mailtrap Yapılandırması (Gizli Bilgiler Repoya Konulmaz)
+`appsettings.json` içinde `MailSettings:Username` ve `MailSettings:Password` alanları boş bırakılır. Yerel geliştirme ortamında gerçek Mailtrap bilgilerinizi şu komutlarla kaydedin:
+
+```bash
+dotnet user-secrets init --project src/Alumni.API/Alumni.API.csproj
+dotnet user-secrets set "MailSettings:Host" "sandbox.smtp.mailtrap.io" --project src/Alumni.API/Alumni.API.csproj
+dotnet user-secrets set "MailSettings:Port" "2525" --project src/Alumni.API/Alumni.API.csproj
+dotnet user-secrets set "MailSettings:Username" "<MAILTRAP_USERNAME>" --project src/Alumni.API/Alumni.API.csproj
+dotnet user-secrets set "MailSettings:Password" "<MAILTRAP_PASSWORD>" --project src/Alumni.API/Alumni.API.csproj
+```
+
+### 2. Şifremi Unuttum Akışı (`IPasswordResetService` / `PasswordResetService`)
+* **`/Account/ForgotPassword`:** Girilen e-posta kayıtlı olsun ya da olmasın kullanıcı varlığını sızdırmamak için her zaman *"Bu e-posta kayıtlıysa sıfırlama bağlantısı gönderildi"* mesajı gösterilir.
+* **Güvenli Token:** Kriptografik olarak rastgele (`RandomNumberGenerator`) üretilir, veritabanında (`PasswordResetTokens`) yalnızca **SHA-256 hash** değeri saklanır, **1 saat** geçerlidir ve **tek kullanımlıktır**. Yeni talep geldiğinde eski kullanılmamış tokenlar otomatik geçersiz kılınır.
+* **`/Account/ResetPassword?token=...`:** Geçerli bağlantıyla yeni şifre belirlenir (en az 8 karakter, 1 harf + 1 rakam), token kullanıldı olarak işaretlenir ve kullanıcıya *"Şifreniz değiştirildi"* bilgilendirme e-postası gönderilir.
+
+### 3. Denetim Kaydı Servisi (`IAuditLogService` / `AuditLogService`)
+* Başarılı/başarısız giriş, çıkış, kayıt, şifre sıfırlama talebi/tamamlama, şifre değişikliği, admin rol değişikliği, hesap aktif/pasif yapma ve admin test maili gönderimi olayları `AuditLogs` tablosuna kaydedilir (şifre, token veya gizli bilgi asla loglanmaz).
+* Yöneticiler **`/Admin/AuditLogs`** sayfasından en yeni olaylar üstte olacak şekilde işlem türüne göre filtreleme ve sayfalama yapabilir.

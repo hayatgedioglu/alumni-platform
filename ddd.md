@@ -188,3 +188,32 @@ Platformda kimlik doğrulama ve yetkilendirme süreçleri **Role-Based Access Co
 4. **Kendi Hesabını Koruma Kuralı:** Bir `Admin` kendi yönetici rolünü düşüremez ve kendi hesabını pasif duruma alamaz.
 5. **Claim Tabanlı İşlem Sahipliği:** İş başvurusu ve profil işlemleri her zaman giriş yapmış kullanıcının kimlik bilgilerinden (`ClaimTypes.NameIdentifier`) alınır; form veya istemci gövdesinden kullanıcı ID'si kabul edilmez.
 6. **CSRF ve Şifre Güvenliği:** Tüm web POST formları `[ValidateAntiForgeryToken]` ile korunur; şifreler en az 8 karakter, en az 1 harf ve 1 rakam kuralına tabidir ve veritabanında **BCrypt** ile hash'lenerek saklanır.
+
+---
+
+## 9. Güvenlik ve Denetim Varlıkları (Service Layer Entities)
+
+### A. `PasswordResetTokens` Tablosu (Şifre Sıfırlama Tokenları)
+Şifremi unuttum akışında üretilen tek kullanımlık, 1 saat geçerli sıfırlama taleplerini saklar.
+
+| Kolon Adı | Veri Tipi | Kısıtlar (Constraints) | Açıklama |
+|---|---|---|---|
+| `Id` | `int` | Primary Key, Auto-Increment | Benzersiz token kayıt ID'si |
+| `UserId` | `int` | Foreign Key (`Users.Id`), Cascade, Required | Sıfırlama talep eden kullanıcı |
+| `TokenHash` | `nvarchar(128)` | Unique Index, Required | Rastgele token'ın SHA-256 hash değeri (ham token saklanmaz) |
+| `ExpiresAt` | `datetime2` | Required | Token son geçerlilik zamanı (oluşturulduktan 1 saat sonra) |
+| `UsedAt` | `datetime2` | Nullable | Kullanıldığı veya yeni taleple geçersiz kılındığı zaman |
+| `CreatedAt` | `datetime2` | Required | Oluşturulma zamanı (UTC) |
+
+### B. `AuditLogs` Tablosu (Denetim Kayıtları)
+Giriş, başarısız giriş, çıkış, kayıt, şifre sıfırlama/değiştirme, rol/durum değişikliği ve test maili olaylarını izler. Şifre, token veya gizli bilgi kesinlikle kaydedilmez.
+
+| Kolon Adı | Veri Tipi | Kısıtlar (Constraints) | Açıklama |
+|---|---|---|---|
+| `Id` | `int` | Primary Key, Auto-Increment | Benzersiz denetim kaydı ID'si |
+| `UserId` | `int` | Nullable | İşlemi yapan kullanıcı ID'si (başarısız girişlerde boş olabilir) |
+| `UserEmail` | `nvarchar(256)` | Nullable | İşlemle ilişkili e-posta adresi |
+| `Action` | `nvarchar(100)` | Indexed, Required | Olay türü (`LoginSuccess`, `LoginFailed`, `Logout`, `Register`, `PasswordResetRequested`, `PasswordResetCompleted`, `PasswordChanged`, `RoleChanged`, `UserStatusChanged`, `AdminTestEmailSent`) |
+| `Details` | `nvarchar(500)` | Nullable | Gizli bilgi içermeyen özet açıklama |
+| `IpAddress` | `nvarchar(64)` | Nullable | İstemci IP adresi |
+| `CreatedAt` | `datetime2` | Indexed, Required | Olay zamanı (UTC) |

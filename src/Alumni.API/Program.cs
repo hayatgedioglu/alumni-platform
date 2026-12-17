@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text;
 using Alumni.API.Middlewares;
+using Alumni.Business.Options;
 using Alumni.Business.Services;
 using Alumni.DataAccess.Context;
 using Alumni.DataAccess.Repositories;
@@ -28,6 +29,10 @@ builder.Services.AddScoped<IAcademicianRepository, AcademicianRepository>();
 builder.Services.AddScoped<IEmploymentHistoryRepository, EmploymentHistoryRepository>();
 
 // ── Business Services ────────────────────────────────────────────────
+builder.Services.Configure<MailSettings>(builder.Configuration.GetSection(MailSettings.SectionName));
+builder.Services.AddScoped<IEmailService, SmtpEmailService>();
+builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
+builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AlumniService>();
 builder.Services.AddScoped<AcademicianService>();

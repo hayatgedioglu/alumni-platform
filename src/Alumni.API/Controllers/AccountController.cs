@@ -16,11 +16,22 @@ public class AccountController : Controller
 {
     private readonly AuthService _authService;
     private readonly IUserRepository _userRepository;
+    private readonly IEmailService _emailService;
+    private readonly IPasswordResetService _passwordResetService;
+    private readonly IAuditLogService _auditLogService;
 
-    public AccountController(AuthService authService, IUserRepository userRepository)
+    public AccountController(
+        AuthService authService,
+        IUserRepository userRepository,
+        IEmailService emailService,
+        IPasswordResetService passwordResetService,
+        IAuditLogService auditLogService)
     {
         _authService = authService;
         _userRepository = userRepository;
+        _emailService = emailService;
+        _passwordResetService = passwordResetService;
+        _auditLogService = auditLogService;
     }
 
     /// <summary>GET /Account/Register -> Kayıt sayfası.</summary>
@@ -34,7 +45,7 @@ public class AccountController : Controller
         return View("~/Views/Account/Register.cshtml", new RegisterViewModel());
     }
 
-    /// <summary>POST /Account/Register -> Yeni kullanıcı kaydı (varsayılan ve zorunlu rol: Alumni).</summary>
+    /// <summary>POST /Account/Register -> Yeni kullanıcı kaydı (varsayılan ve zorunlu rol: Alumni) + hoş geldin maili.</summary>
     [HttpPost("Register")]
     [AllowAnonymous]
     [ValidateAntiForgeryToken]
@@ -54,6 +65,18 @@ public class AccountController : Controller
             ModelState.AddModelError(nameof(model.Email), error ?? "Kayıt işlemi sırasında bir hata oluştu.");
             return View("~/Views/Account/Register.cshtml", model);
         }
+
+        await _auditLogService.LogAsync(
+            AuditActions.Register,
+            user.Id,
+            user.Email,
+            $"Web üzerinden yeni hesap oluşturuldu. Rol: {user.Role}",
+            GetClientIp());
+
+        // Hoş geldin maili gönder (mail gönderilemese bile kayıt işlemi başarılı sayılır)
+        var loginUrl = $"{Request.Scheme}://{Request.Host}/Account/Login";
+        var fullName = $"{user.FirstName} {user.LastName}";
+        await _emailService.SendWelcomeEmailAsync(user.Email, fullName, user.Role.ToString(), loginUrl);
 
         await SignInUserAsync(user, isPersistent: false);
         TempData["SuccessMessage"] = $"Hoş geldiniz {user.FirstName}! Hesabınız Alumni (Mezun) rolüyle oluşturuldu.";
@@ -87,12 +110,26 @@ public class AccountController : Controller
         var user = await _authService.ValidateCredentialsAsync(model.Email, model.Password);
         if (user == null)
         {
+            await _auditLogService.LogAsync(
+                AuditActions.LoginFailed,
+                null,
+                model.Email,
+                "Web üzerinden başarısız giriş denemesi.",
+                GetClientIp());
+
             // Güvenlik: hangi alanın (e-posta, şifre veya hesap durumu) hatalı olduğu belirtilmez
             ModelState.AddModelError(string.Empty, "E-posta veya şifre hatalı.");
             return View("~/Views/Account/Login.cshtml", model);
         }
 
         await SignInUserAsync(user, model.RememberMe);
+        await _auditLogService.LogAsync(
+            AuditActions.LoginSuccess,
+            user.Id,
+            user.Email,
+            $"Web oturumu başlatıldı. Beni hatırla: {(model.RememberMe ? "Evet" : "Hayır")}",
+            GetClientIp());
+
         TempData["SuccessMessage"] = $"Tekrar hoş geldiniz, {user.FirstName} {user.LastName}.";
 
         if (!string.IsNullOrWhiteSpace(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
@@ -107,9 +144,112 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
+        var userId = GetCurrentUserId();
+        var email = User.FindFirstValue(ClaimTypes.Email);
+
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
+        await _auditLogService.LogAsync(
+            AuditActions.Logout,
+            userId,
+            email,
+            "Kullanıcı oturumunu kapattı.",
+            GetClientIp());
+
         TempData["SuccessMessage"] = "Oturumunuz güvenli bir şekilde sonlandırıldı.";
         return Redirect("/");
+    }
+
+    /// <summary>GET /Account/ForgotPassword -> Şifremi unuttum sayfası.</summary>
+    [HttpGet("ForgotPassword")]
+    [AllowAnonymous]
+    public IActionResult ForgotPassword()
+    {
+        return View("~/Views/Account/ForgotPassword.cshtml", new ForgotPasswordViewModel());
+    }
+
+    /// <summary>POST /Account/ForgotPassword -> Kayıtlı olup olmadığına bakılmaksızın aynı mesajı döner.</summary>
+    [HttpPost("ForgotPassword")]
+    [AllowAnonymous]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForgotPassword([FromForm] ForgotPasswordViewModel model)
+    {
+        if (!ModelState.IsValid)
+            return View("~/Views/Account/ForgotPassword.cshtml", model);
+
+        var (rawToken, user) = await _passwordResetService.CreateResetTokenAsync(model.Email);
+
+        // Denetim kaydında token kesinlikle yer almaz
+        await _auditLogService.LogAsync(
+            AuditActions.PasswordResetRequested,
+            user?.Id,
+            model.Email,
+            "Şifre sıfırlama bağlantısı talep edildi.",
+            GetClientIp());
+
+        if (rawToken != null && user != null)
+        {
+            var resetUrl = $"{Request.Scheme}://{Request.Host}/Account/ResetPassword?token={Uri.EscapeDataString(rawToken)}";
+            var fullName = $"{user.FirstName} {user.LastName}";
+            await _emailService.SendPasswordResetEmailAsync(user.Email, fullName, resetUrl);
+        }
+
+        // Kullanıcı varlığını sızdırmamak için her durumda aynı bilgi mesajı gösterilir
+        model.Submitted = true;
+        return View("~/Views/Account/ForgotPassword.cshtml", model);
+    }
+
+    /// <summary>GET /Account/ResetPassword?token=... -> Yeni şifre belirleme sayfası.</summary>
+    [HttpGet("ResetPassword")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ResetPassword([FromQuery] string? token)
+    {
+        var isValid = !string.IsNullOrWhiteSpace(token) && await _passwordResetService.IsTokenValidAsync(token);
+        var vm = new ResetPasswordViewModel
+        {
+            Token = token ?? string.Empty,
+            IsTokenValid = isValid
+        };
+
+        return View("~/Views/Account/ResetPassword.cshtml", vm);
+    }
+
+    /// <summary>POST /Account/ResetPassword -> Tek kullanımlık token ile şifreyi sıfırlar.</summary>
+    [HttpPost("ResetPassword")]
+    [AllowAnonymous]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetPassword([FromForm] ResetPasswordViewModel model)
+    {
+        model.IsTokenValid = !string.IsNullOrWhiteSpace(model.Token) && await _passwordResetService.IsTokenValidAsync(model.Token);
+        if (!model.IsTokenValid)
+        {
+            ModelState.AddModelError(string.Empty, "Şifre sıfırlama bağlantısı geçersiz, daha önce kullanılmış veya süresi dolmuş.");
+            return View("~/Views/Account/ResetPassword.cshtml", model);
+        }
+
+        if (!ModelState.IsValid)
+            return View("~/Views/Account/ResetPassword.cshtml", model);
+
+        var (success, user, error) = await _passwordResetService.ResetPasswordAsync(model.Token, model.NewPassword);
+        if (!success || user == null)
+        {
+            model.IsTokenValid = false;
+            ModelState.AddModelError(string.Empty, error ?? "Şifre sıfırlama işlemi tamamlanamadı.");
+            return View("~/Views/Account/ResetPassword.cshtml", model);
+        }
+
+        await _auditLogService.LogAsync(
+            AuditActions.PasswordResetCompleted,
+            user.Id,
+            user.Email,
+            "Şifre sıfırlama bağlantısı ile şifre yenilendi.",
+            GetClientIp());
+
+        var loginUrl = $"{Request.Scheme}://{Request.Host}/Account/Login";
+        await _emailService.SendPasswordChangedEmailAsync(user.Email, $"{user.FirstName} {user.LastName}", loginUrl);
+
+        TempData["SuccessMessage"] = "Şifreniz başarıyla güncellendi. Yeni şifrenizle giriş yapabilirsiniz.";
+        return RedirectToAction(nameof(Login));
     }
 
     /// <summary>GET /Account/AccessDenied -> Yetkisiz erişim bilgilendirme sayfası.</summary>
@@ -218,6 +358,16 @@ public class AccountController : Controller
             return View("~/Views/Account/Profile.cshtml", MapProfile(user));
         }
 
+        await _auditLogService.LogAsync(
+            AuditActions.PasswordChanged,
+            user.Id,
+            user.Email,
+            "Kullanıcı profil sayfasından şifresini güncelledi.",
+            GetClientIp());
+
+        var loginUrl = $"{Request.Scheme}://{Request.Host}/Account/Login";
+        await _emailService.SendPasswordChangedEmailAsync(user.Email, $"{user.FirstName} {user.LastName}", loginUrl);
+
         TempData["SuccessMessage"] = "Şifreniz başarıyla güncellendi.";
         return RedirectToAction(nameof(Profile));
     }
@@ -227,6 +377,8 @@ public class AccountController : Controller
         var idClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
         return int.TryParse(idClaim, out var id) ? id : null;
     }
+
+    private string? GetClientIp() => HttpContext.Connection.RemoteIpAddress?.ToString();
 
     private static ProfileViewModel MapProfile(User user) => new()
     {

@@ -92,3 +92,34 @@ public class ChangePasswordViewModel
     [Display(Name = "Yeni Şifre Tekrar")]
     public string ConfirmNewPassword { get; set; } = string.Empty;
 }
+
+public class ForgotPasswordViewModel
+{
+    [Required(ErrorMessage = "E-posta alanı zorunludur.")]
+    [EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi giriniz.")]
+    [Display(Name = "E-Posta Adresi")]
+    public string Email { get; set; } = string.Empty;
+
+    public bool Submitted { get; set; }
+}
+
+public class ResetPasswordViewModel
+{
+    [Required(ErrorMessage = "Geçersiz şifre sıfırlama bağlantısı.")]
+    public string Token { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Yeni şifre zorunludur.")]
+    [MinLength(8, ErrorMessage = "Şifre en az 8 karakter olmalıdır.")]
+    [RegularExpression(@"^(?=.*[A-Za-z])(?=.*\d).{8,}$", ErrorMessage = "Şifre en az 8 karakter olmalı, en az 1 harf ve 1 rakam içermelidir.")]
+    [DataType(DataType.Password)]
+    [Display(Name = "Yeni Şifre")]
+    public string NewPassword { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Yeni şifre tekrarı zorunludur.")]
+    [Compare(nameof(NewPassword), ErrorMessage = "Şifreler eşleşmiyor.")]
+    [DataType(DataType.Password)]
+    [Display(Name = "Yeni Şifre Tekrar")]
+    public string ConfirmNewPassword { get; set; } = string.Empty;
+
+    public bool IsTokenValid { get; set; } = true;
+}

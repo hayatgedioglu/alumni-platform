@@ -1,0 +1,92 @@
+@model Alumni.API.Models.AdminTestEmailViewModel
+@{
+    ViewData["Title"] = "Mail Testi";
+}
+
+<div class="page-header">
+    <div>
+        <div class="page-eyebrow">
+            <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+            <span>Admin Paneli</span>
+        </div>
+        <h1 class="page-title">Mail Testi (SMTP)</h1>
+        <p class="page-subtitle">Mailtrap SMTP yapılandırmasının doğru çalıştığını doğrulamak için test e-postası gönderin.</p>
+    </div>
+    <div class="page-actions">
+        <a href="/Admin" class="btn-al btn-al-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Admin Paneline Dön</span>
+        </a>
+        <a href="/Admin/AuditLogs" class="btn-al btn-al-secondary">
+            <i class="bi bi-journal-text" aria-hidden="true"></i>
+            <span>Denetim Kayıtları</span>
+        </a>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="al-card">
+            <div class="al-card-header">
+                <h2 class="al-card-title">
+                    <i class="bi bi-envelope-check text-primary" aria-hidden="true"></i>
+                    <span>Test E-Postası Gönder</span>
+                </h2>
+                <span class="al-badge al-badge-info">MailKit SMTP</span>
+            </div>
+            <div class="al-card-body">
+                @if (Model.SendAttempted)
+                {
+                    if (Model.SendSuccess)
+                    {
+                        <div class="al-alert al-alert-success" role="status">
+                            <div class="al-alert-content">
+                                <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                                <div><strong>Gönderim Başarılı:</strong> @Model.ResultMessage</div>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="al-alert al-alert-danger" role="alert">
+                            <div class="al-alert-content">
+                                <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+                                <div><strong>Gönderim Başarısız:</strong> @Model.ResultMessage</div>
+                            </div>
+                        </div>
+                    }
+                }
+
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="al-alert al-alert-danger" role="alert">
+                        <div class="al-alert-content">
+                            <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+                            <div>
+                                @foreach (var err in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                                {
+                                    <div>@err.ErrorMessage</div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <form method="post" action="/Admin/MailTest" novalidate>
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-4">
+                        <label for="RecipientEmail" class="al-form-label">Alıcı E-Posta Adresi <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input type="email" class="form-control" id="RecipientEmail" name="RecipientEmail" value="@Model.RecipientEmail" placeholder="test@alumni.local" required />
+                        <span class="al-field-hint">E-posta Mailtrap sandbox gelen kutusuna iletilecektir.</span>
+                    </div>
+
+                    <button type="submit" class="btn-al btn-al-primary w-100 btn-al-lg">
+                        <i class="bi bi-send-check" aria-hidden="true"></i>
+                        <span>Test Maili Gönder</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

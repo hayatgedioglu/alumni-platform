@@ -59,9 +59,14 @@
                         <input type="password" class="form-control" id="Password" name="Password" autocomplete="current-password" required />
                     </div>
 
-                    <div class="mb-4 form-check">
-                        <input type="checkbox" class="form-check-input" id="RememberMe" name="RememberMe" value="true" checked="@(Model?.RememberMe == true)" />
-                        <label class="form-check-label" for="RememberMe">Beni hatırla (14 gün boyunca oturumu açık tut)</label>
+                    <div class="mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="form-check m-0">
+                            <input type="checkbox" class="form-check-input" id="RememberMe" name="RememberMe" value="true" checked="@(Model?.RememberMe == true)" />
+                            <label class="form-check-label" for="RememberMe">Beni hatırla</label>
+                        </div>
+                        <a href="/Account/ForgotPassword" class="small fw-semibold text-decoration-none">
+                            <i class="bi bi-key me-1" aria-hidden="true"></i>Şifremi unuttum
+                        </a>
                     </div>
 
                     <button type="submit" class="btn-al btn-al-primary w-100 btn-al-lg">
