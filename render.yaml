@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: alumni-platform
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ConnectionStrings__DefaultConnection
+        value: Data Source=/app/data/alumni.db
+      - key: MailSettings__Host
+        value: sandbox.smtp.mailtrap.io
+      - key: MailSettings__Port
+        value: "2525"
+      - key: MailSettings__Username
+        sync: false
+      - key: MailSettings__Password
+        sync: false
+      - key: AdminSeed__Email
+        sync: false
+      - key: AdminSeed__Password
+        sync: false

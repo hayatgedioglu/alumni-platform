@@ -1,5 +1,7 @@
+using System.Net.Mime;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using Alumni.API.Middlewares;
 using Alumni.Business.Options;
 using Alumni.Business.Services;
@@ -11,16 +13,64 @@ using Alumni.Domain.Interfaces;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// ── Database ──────────────────────────────────────────────────────────
+// ── Render / Container PORT Dinleme ──────────────────────────────────
+var portEnv = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(portEnv))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{portEnv}");
+}
+
+// ── Forwarded Headers (Render HTTPS Reverse Proxy) ───────────────────
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+// ── Database (SQLite + Production Varsayılanı /app/data/alumni.db) ───
+var envConnectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+string connectionString;
+if (!string.IsNullOrWhiteSpace(envConnectionString))
+{
+    connectionString = envConnectionString;
+}
+else if (builder.Environment.IsProduction())
+{
+    connectionString = "Data Source=/app/data/alumni.db";
+}
+else
+{
+    connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=alumni.db";
+}
+
+// SQLite veritabanı klasörü yoksa otomatik oluştur
+var sqliteBuilder = new SqliteConnectionStringBuilder(connectionString);
+if (!string.IsNullOrWhiteSpace(sqliteBuilder.DataSource) &&
+    !string.Equals(sqliteBuilder.DataSource, ":memory:", StringComparison.OrdinalIgnoreCase))
+{
+    var dbDirectory = Path.GetDirectoryName(sqliteBuilder.DataSource);
+    if (!string.IsNullOrWhiteSpace(dbDirectory) && !Directory.Exists(dbDirectory))
+    {
+        Directory.CreateDirectory(dbDirectory);
+    }
+}
+
 builder.Services.AddDbContext<AlumniDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlite(connectionString));
+
+// ── Health Checks (EF Core AlumniDbContext Kontrolü) ─────────────────
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<AlumniDbContext>(name: "database");
 
 // ── Repositories (Data Access) ────────────────────────────────────────
 builder.Services.AddScoped<IUserRepository, UserRepository>();
@@ -69,6 +119,7 @@ builder.Services.AddAuthentication(options =>
     options.Cookie.Name = "Alumni.Auth";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
     options.LoginPath = "/Account/Login";
     options.LogoutPath = "/Account/Logout";
     options.AccessDeniedPath = "/Account/AccessDenied";
@@ -216,58 +267,108 @@ builder.Services.AddSwaggerGen(c =>
 // ─────────────────────────────────────────────────────────────────────
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-// ── Otomatik Migration & Geliştirme Admin Seed ────────────────────────
+// ── Otomatik Migration, Admin Seed & Başlangıç Kontrolleri ───────────
 using (var scope = app.Services.CreateScope())
 {
+    var startupLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
     var db = scope.ServiceProvider.GetRequiredService<AlumniDbContext>();
     db.Database.Migrate();
 
-    // Veritabanında hiç Admin yoksa geliştirme ortamı için varsayılan Admin hesabını oluştur
+    // Admin Seed: Kimlik bilgileri kodda veya appsettings.json'da tutulmaz;
+    // AdminSeed__Email ve AdminSeed__Password ortam değişkenlerinden (veya user-secrets'tan) okunur.
     var userRepo = scope.ServiceProvider.GetRequiredService<IUserRepository>();
     var hasAdmin = await userRepo.ExistsAsync(u => u.Role == UserRole.Admin);
     if (!hasAdmin)
     {
-        await userRepo.AddAsync(new User
+        var seedEmail = app.Configuration["AdminSeed:Email"];
+        var seedPassword = app.Configuration["AdminSeed:Password"];
+
+        if (!string.IsNullOrWhiteSpace(seedEmail) && !string.IsNullOrWhiteSpace(seedPassword))
         {
-            FirstName = "Sistem",
-            LastName = "Yöneticisi",
-            Email = "admin@alumni.local",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin123!"),
-            Role = UserRole.Admin,
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow
-        });
+            var normalizedEmail = seedEmail.Trim().ToLowerInvariant();
+            var existingByEmail = await userRepo.GetByEmailAsync(normalizedEmail);
+            if (existingByEmail == null)
+            {
+                await userRepo.AddAsync(new User
+                {
+                    FirstName = "Sistem",
+                    LastName = "Yöneticisi",
+                    Email = normalizedEmail,
+                    PasswordHash = BCrypt.Net.BCrypt.HashPassword(seedPassword),
+                    Role = UserRole.Admin,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                });
+                startupLogger.LogInformation("Başlangıç Admin hesabı oluşturuldu: {Email}", normalizedEmail);
+            }
+        }
+        else
+        {
+            startupLogger.LogWarning("Veritabanında Admin hesabı yok ve AdminSeed:Email / AdminSeed:Password tanımlı değil. Admin seed atlandı.");
+        }
+    }
+
+    // Mail ayarları eksikse uygulamayı çökertme, yalnızca uyarı logla
+    var mailUser = app.Configuration["MailSettings:Username"];
+    var mailPass = app.Configuration["MailSettings:Password"];
+    if (string.IsNullOrWhiteSpace(mailUser) || string.IsNullOrWhiteSpace(mailPass))
+    {
+        startupLogger.LogWarning("MailSettings:Username veya MailSettings:Password tanımlı değil. E-posta gönderimi devre dışı kalacaktır.");
     }
 }
 
 // ── Pipeline ──────────────────────────────────────────────────────────
-// 5xx Guardian (Global Exception Handling Middleware & logs/error.logs) - En başta yer alır
+// 0. Reverse proxy (Render) X-Forwarded-For / X-Forwarded-Proto başlıkları
+app.UseForwardedHeaders();
+
+// 1. 5xx Guardian (Global Exception Handling Middleware & logs/error.logs)
 app.UseExceptionGuardian();
 
-// Custom Request Logger Middleware (time | method | route | res type | duration)
+// 2. Custom Request Logger Middleware (time | method | route | res type | duration)
 app.UseRequestLogger();
 
-// 404 Guardian Middleware (Bulunamayan rotaları yakalar ve JSON / HTML hata döner)
+// 3. 404 Guardian Middleware (Bulunamayan rotaları yakalar ve JSON / HTML hata döner)
 app.UseNotFoundGuardian();
 
-if (app.Environment.IsDevelopment())
+// Swagger UI (/swagger)
+app.UseSwagger();
+app.UseSwaggerUI(c =>
 {
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-    {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Alumni Platform API v1");
-        c.RoutePrefix = "swagger"; // Swagger UI /swagger adresindedir
-    });
+    c.SwaggerEndpoint("/swagger/v1/swagger.json", "Alumni Platform API v1");
+    c.RoutePrefix = "swagger";
+});
+
+// Production'da Render HTTPS'i reverse proxy üzerinde yönettiği için redirect döngüsünü önle
+if (!app.Environment.IsProduction())
+{
+    app.UseHttpsRedirection();
 }
 
-app.UseHttpsRedirection();
 app.UseStaticFiles();
 
 app.UseCors("AlumniCorsPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAuthGuard();
+
+// Health Check Endpoint (/api/health — giriş gerektirmez, gizli bilgi içermez)
+app.MapHealthChecks("/api/health", new HealthCheckOptions
+{
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = MediaTypeNames.Application.Json;
+        var payload = new
+        {
+            status = report.Status.ToString(),
+            service = "Alumni Platform",
+            checks = report.Entries.ToDictionary(
+                e => e.Key,
+                e => e.Value.Status.ToString()),
+            timestamp = DateTime.UtcNow
+        };
+        await context.Response.WriteAsync(JsonSerializer.Serialize(payload));
+    }
+}).AllowAnonymous();
 
 app.MapControllers();
 

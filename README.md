@@ -293,11 +293,8 @@ Platform, web arayüzü ve REST API için **Policy Scheme** tabanlı çift kimli
   * `/applications` (Alumni için yalnızca kendi başvurularını gösteren **Başvurularım** görünümü)
   * `/Admin` ve `/Admin/Users` (sadece `Admin` rolü için özet paneli, arama/filtre, rol değiştirme ve aktif/pasif yönetimi)
 
-> **Geliştirme Ortamı Test Hesabı (Sadece Geliştirme Ortamı İçin):**
-> Uygulama ilk açıldığında veritabanında hiç `Admin` hesabı yoksa otomatik olarak aşağıdaki geliştirme yöneticisi oluşturulur:
-> * **E-posta:** `admin@alumni.local`
-> * **Şifre:** `Admin123!`
-> *(Canlı/üretim ortamında bu hesabın şifresi mutlaka değiştirilmeli veya kaldırılmalıdır.)*
+> **Başlangıç Admin Hesabı (Ortam Değişkeni / User Secrets ile):**
+> Uygulama ilk açıldığında veritabanında hiç `Admin` hesabı yoksa `AdminSeed:Email` (`AdminSeed__Email`) ve `AdminSeed:Password` (`AdminSeed__Password`) değerleri tanımlıysa başlangıç yöneticisi otomatik oluşturulur. Bu değerler güvenlik nedeniyle repoya veya `appsettings.json` dosyasına yazılmaz; yerelde `dotnet user-secrets`, canlıda ise Render Environment Variables üzerinden verilir.
 
 ---
 
@@ -330,3 +327,40 @@ dotnet user-secrets set "MailSettings:Password" "<MAILTRAP_PASSWORD>" --project 
 ### 3. Denetim Kaydı Servisi (`IAuditLogService` / `AuditLogService`)
 * Başarılı/başarısız giriş, çıkış, kayıt, şifre sıfırlama talebi/tamamlama, şifre değişikliği, admin rol değişikliği, hesap aktif/pasif yapma ve admin test maili gönderimi olayları `AuditLogs` tablosuna kaydedilir (şifre, token veya gizli bilgi asla loglanmaz).
 * Yöneticiler **`/Admin/AuditLogs`** sayfasından en yeni olaylar üstte olacak şekilde işlem türüne göre filtreleme ve sayfalama yapabilir.
+
+---
+
+## 🚀 Deploy (Render)
+
+* **Canlı URL:** `https://<uygulama-adiniz>.onrender.com` *(Render deploy tamamlandıktan sonra güncellenir)*
+* **Sağlık Kontrolü (Health Check):** `GET /api/health` — Giriş gerektirmez (`AllowAnonymous`), `AlumniDbContext` veritabanı bağlantısını doğrular ve sistem sağlıklıysa `200 OK` JSON yanıtı döner.
+
+### Docker ile Yerel Çalıştırma
+```bash
+docker build -t alumni-platform .
+docker run --rm -p 8080:8080 \
+  -e ASPNETCORE_ENVIRONMENT=Production \
+  -e PORT=8080 \
+  -e ConnectionStrings__DefaultConnection="Data Source=/app/data/alumni.db" \
+  -e MailSettings__Host="sandbox.smtp.mailtrap.io" \
+  -e MailSettings__Port="2525" \
+  -e MailSettings__Username="<MAILTRAP_USERNAME>" \
+  -e MailSettings__Password="<MAILTRAP_PASSWORD>" \
+  -e AdminSeed__Email="<ADMIN_EMAIL>" \
+  -e AdminSeed__Password="<ADMIN_PASSWORD>" \
+  alumni-platform
+```
+
+### Gerekli Ortam Değişkenleri (Render Environment Variables)
+| Değişken Adı | Açıklama |
+|---|---|
+| `ASPNETCORE_ENVIRONMENT` | `Production` olarak ayarlanır (`render.yaml` ile tanımlıdır) |
+| `ConnectionStrings__DefaultConnection` | SQLite bağlantı dizesi (Production varsayılanı: `Data Source=/app/data/alumni.db`) |
+| `MailSettings__Host` | SMTP sunucu adresi (`sandbox.smtp.mailtrap.io`) |
+| `MailSettings__Port` | SMTP portu (`2525`) |
+| `MailSettings__Username` | Mailtrap SMTP kullanıcı adı *(Render panelinden gizli olarak girilir)* |
+| `MailSettings__Password` | Mailtrap SMTP şifresi *(Render panelinden gizli olarak girilir)* |
+| `AdminSeed__Email` | İlk açılışta oluşturulacak Admin e-posta adresi *(Render panelinden girilir)* |
+| `AdminSeed__Password` | İlk açılışta oluşturulacak Admin şifresi *(Render panelinden gizli olarak girilir)* |
+
+> **SQLite ve Ücretsiz Plan Notu:** Render'ın ücretsiz (`free`) web service planında konteyner dosya sistemi kalıcı (persistent disk) değildir. Uygulama yeniden deploy edildiğinde veya uyku modundan yeniden başlatıldığında `/app/data/alumni.db` içindeki SQLite verileri sıfırlanabilir; ancak EF Core migration'ları ve `AdminSeed` / seed verileri her açılışta otomatik olarak yeniden uygulanır.
