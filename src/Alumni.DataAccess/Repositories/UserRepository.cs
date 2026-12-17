@@ -9,8 +9,11 @@ public class UserRepository : Repository<User>, IUserRepository
 {
     public UserRepository(AlumniDbContext context) : base(context) { }
 
-    public async Task<User?> GetByEmailAsync(string email) =>
-        await _dbSet.FirstOrDefaultAsync(u => u.Email == email);
+    public async Task<User?> GetByEmailAsync(string email)
+    {
+        var normalized = email.Trim().ToLowerInvariant();
+        return await _dbSet.FirstOrDefaultAsync(u => u.Email.ToLower() == normalized);
+    }
 
     public async Task<User?> GetWithProfileAsync(int userId) =>
         await _dbSet

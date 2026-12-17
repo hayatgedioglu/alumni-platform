@@ -21,14 +21,24 @@
                     <i class="bi bi-briefcase-fill" aria-hidden="true"></i>
                     <span>İlanları İncele</span>
                 </a>
-                <a href="/users" class="btn-al btn-al-outline-light btn-al-lg">
-                    <i class="bi bi-people" aria-hidden="true"></i>
-                    <span>Kullanıcılar</span>
-                </a>
                 <a href="/announcements" class="btn-al btn-al-outline-light btn-al-lg">
                     <i class="bi bi-megaphone" aria-hidden="true"></i>
                     <span>Duyurular</span>
                 </a>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a href="/Account/Profile" class="btn-al btn-al-outline-light btn-al-lg">
+                        <i class="bi bi-person-circle" aria-hidden="true"></i>
+                        <span>Profilim</span>
+                    </a>
+                }
+                else
+                {
+                    <a href="/Account/Register" class="btn-al btn-al-outline-light btn-al-lg">
+                        <i class="bi bi-person-plus" aria-hidden="true"></i>
+                        <span>Kayıt Ol</span>
+                    </a>
+                }
             </div>
         </div>
         <div class="col-lg-4 text-center d-none d-lg-block">

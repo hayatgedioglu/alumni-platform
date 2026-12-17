@@ -13,14 +13,20 @@
         <p class="page-subtitle">Mezunlar ve öğrenciler için güncel açık pozisyonları inceleyin (@Model.Count() ilan).</p>
     </div>
     <div class="page-actions">
-        <a href="/applications" class="btn-al btn-al-secondary">
-            <i class="bi bi-inbox" aria-hidden="true"></i>
-            <span>Başvurular</span>
-        </a>
-        <a href="/job-postings/create" class="btn-al btn-al-primary">
-            <i class="bi bi-plus-lg" aria-hidden="true"></i>
-            <span>Yeni İlan Ekle</span>
-        </a>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <a href="/applications" class="btn-al btn-al-secondary">
+                <i class="bi bi-inbox" aria-hidden="true"></i>
+                <span>@(User.IsInRole("Alumni") ? "Başvurularım" : "Başvurular")</span>
+            </a>
+        }
+        @if (User.IsInRole("Admin") || User.IsInRole("Academician"))
+        {
+            <a href="/job-postings/create" class="btn-al btn-al-primary">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                <span>Yeni İlan Ekle</span>
+            </a>
+        }
     </div>
 </div>
 

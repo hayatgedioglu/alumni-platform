@@ -1,6 +1,7 @@
 @model IEnumerable<Alumni.Business.DTOs.User.UserDto>
 @{
     ViewData["Title"] = "Kullanıcılar";
+    var isAdmin = User.IsInRole("Admin");
 }
 
 <div class="page-header">
@@ -9,64 +10,71 @@
             <i class="bi bi-people-fill" aria-hidden="true"></i>
             <span>Topluluk Yönetimi</span>
         </div>
-        <h1 class="page-title">Kullanıcılar</h1>
-        <p class="page-subtitle">Mezun, akademisyen ve yönetici hesaplarını görüntüleyin ve yönetin.</p>
+        <h1 class="page-title">@(isAdmin ? "Kullanıcılar" : "Mezunlar ve Topluluk")</h1>
+        <p class="page-subtitle">Mezun, akademisyen ve yönetici hesaplarını görüntüleyin@(isAdmin ? " ve yönetin" : "").</p>
     </div>
-    <div class="page-actions">
-        <a href="/users/create" class="btn-al btn-al-primary">
-            <i class="bi bi-person-plus" aria-hidden="true"></i>
-            <span>Yeni Kullanıcı</span>
-        </a>
-    </div>
+    @if (isAdmin)
+    {
+        <div class="page-actions">
+            <a href="/users/create" class="btn-al btn-al-primary">
+                <i class="bi bi-person-plus" aria-hidden="true"></i>
+                <span>Yeni Kullanıcı</span>
+            </a>
+        </div>
+    }
 </div>
 
 <div class="row g-4">
-    <!-- Hızlı Form Bölümü: POST /users -->
-    <div class="col-lg-4">
-        <div class="al-card">
-            <div class="al-card-header">
-                <h2 class="al-card-title">
-                    <i class="bi bi-person-plus text-primary" aria-hidden="true"></i>
-                    <span>Hızlı Kullanıcı Ekle</span>
-                </h2>
-            </div>
-            <div class="al-card-body">
-                <form method="post" action="/users">
-                    <div class="mb-3">
-                        <label for="firstName" class="al-form-label">Ad <span class="required-mark" aria-hidden="true">*</span></label>
-                        <input type="text" class="form-control" id="firstName" name="FirstName" placeholder="Örn: Ali" required />
-                    </div>
+    @if (isAdmin)
+    {
+        <!-- Hızlı Form Bölümü: POST /users -->
+        <div class="col-lg-4">
+            <div class="al-card">
+                <div class="al-card-header">
+                    <h2 class="al-card-title">
+                        <i class="bi bi-person-plus text-primary" aria-hidden="true"></i>
+                        <span>Hızlı Kullanıcı Ekle</span>
+                    </h2>
+                </div>
+                <div class="al-card-body">
+                    <form method="post" action="/users">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-3">
+                            <label for="firstName" class="al-form-label">Ad <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input type="text" class="form-control" id="firstName" name="FirstName" placeholder="Örn: Ali" required />
+                        </div>
 
-                    <div class="mb-3">
-                        <label for="lastName" class="al-form-label">Soyad <span class="required-mark" aria-hidden="true">*</span></label>
-                        <input type="text" class="form-control" id="lastName" name="LastName" placeholder="Örn: Yılmaz" required />
-                    </div>
+                        <div class="mb-3">
+                            <label for="lastName" class="al-form-label">Soyad <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input type="text" class="form-control" id="lastName" name="LastName" placeholder="Örn: Yılmaz" required />
+                        </div>
 
-                    <div class="mb-3">
-                        <label for="email" class="al-form-label">E-Posta <span class="required-mark" aria-hidden="true">*</span></label>
-                        <input type="email" class="form-control" id="email" name="Email" placeholder="ornek@universite.edu.tr" required />
-                    </div>
+                        <div class="mb-3">
+                            <label for="email" class="al-form-label">E-Posta <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input type="email" class="form-control" id="email" name="Email" placeholder="ornek@universite.edu.tr" required />
+                        </div>
 
-                    <div class="mb-4">
-                        <label for="role" class="al-form-label">Rol</label>
-                        <select class="form-select" id="role" name="Role">
-                            <option value="1" selected>Alumni (Mezun)</option>
-                            <option value="2">Academician (Akademisyen)</option>
-                            <option value="0">Admin (Yönetici)</option>
-                        </select>
-                    </div>
+                        <div class="mb-4">
+                            <label for="role" class="al-form-label">Rol</label>
+                            <select class="form-select" id="role" name="Role">
+                                <option value="1" selected>Alumni (Mezun)</option>
+                                <option value="2">Academician (Akademisyen)</option>
+                                <option value="0">Admin (Yönetici)</option>
+                            </select>
+                        </div>
 
-                    <button type="submit" class="btn-al btn-al-primary w-100">
-                        <i class="bi bi-check-lg" aria-hidden="true"></i>
-                        <span>Kullanıcıyı Oluştur</span>
-                    </button>
-                </form>
+                        <button type="submit" class="btn-al btn-al-primary w-100">
+                            <i class="bi bi-check-lg" aria-hidden="true"></i>
+                            <span>Kullanıcıyı Oluştur</span>
+                        </button>
+                    </form>
+                </div>
             </div>
         </div>
-    </div>
+    }
 
     <!-- Liste Bölümü: GET /users -->
-    <div class="col-lg-8">
+    <div class="@(isAdmin ? "col-lg-8" : "col-12")">
         <div class="al-card">
             <div class="al-card-header">
                 <h2 class="al-card-title">
@@ -137,14 +145,18 @@
                                             <a href="/users/details/@user.Id" class="btn-al btn-al-ghost btn-icon" aria-label="@user.FirstName @user.LastName detayını görüntüle" title="Detay">
                                                 <i class="bi bi-eye" aria-hidden="true"></i>
                                             </a>
-                                            <a href="/users/edit/@user.Id" class="btn-al btn-al-ghost btn-icon" aria-label="@user.FirstName @user.LastName bilgilerini düzenle" title="Düzenle">
-                                                <i class="bi bi-pencil" aria-hidden="true"></i>
-                                            </a>
-                                            <form method="post" action="/users/delete/@user.Id" class="d-inline" onsubmit="return confirm('#@user.Id numaralı @user.FirstName @user.LastName kullanıcısını kalıcı olarak silmek istediğinize emin misiniz?');">
-                                                <button type="submit" class="btn-al btn-al-ghost-danger btn-icon" aria-label="@user.FirstName @user.LastName kullanıcısını sil" title="Sil">
-                                                    <i class="bi bi-trash3" aria-hidden="true"></i>
-                                                </button>
-                                            </form>
+                                            @if (isAdmin)
+                                            {
+                                                <a href="/users/edit/@user.Id" class="btn-al btn-al-ghost btn-icon" aria-label="@user.FirstName @user.LastName bilgilerini düzenle" title="Düzenle">
+                                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                                </a>
+                                                <form method="post" action="/users/delete/@user.Id" class="d-inline" onsubmit="return confirm('#@user.Id numaralı @user.FirstName @user.LastName kullanıcısını kalıcı olarak silmek istediğinize emin misiniz?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <button type="submit" class="btn-al btn-al-ghost-danger btn-icon" aria-label="@user.FirstName @user.LastName kullanıcısını sil" title="Sil">
+                                                        <i class="bi bi-trash3" aria-hidden="true"></i>
+                                                    </button>
+                                                </form>
+                                            }
                                         </div>
                                     </td>
                                 </tr>

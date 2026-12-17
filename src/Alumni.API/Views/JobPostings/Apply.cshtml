@@ -37,14 +37,15 @@
             </div>
             <div class="al-card-body">
                 <form method="post" action="/job-postings/@Model.Id/apply">
+                    @Html.AntiForgeryToken()
                     <div class="mb-3">
                         <label for="applicantName" class="al-form-label">Ad Soyad <span class="required-mark" aria-hidden="true">*</span></label>
-                        <input type="text" class="form-control" id="applicantName" name="ApplicantName" placeholder="Örn: Burak Çelik" required />
+                        <input type="text" class="form-control" id="applicantName" name="ApplicantName" value="@ViewBag.CurrentUserName" placeholder="Örn: Burak Çelik" required />
                     </div>
 
                     <div class="mb-3">
                         <label for="applicantEmail" class="al-form-label">E-Posta Adresi <span class="required-mark" aria-hidden="true">*</span></label>
-                        <input type="email" class="form-control" id="applicantEmail" name="ApplicantEmail" placeholder="burak@alumni.edu.tr" required />
+                        <input type="email" class="form-control" id="applicantEmail" name="ApplicantEmail" value="@ViewBag.CurrentUserEmail" placeholder="burak@alumni.edu.tr" required />
                     </div>
 
                     <div class="mb-3">

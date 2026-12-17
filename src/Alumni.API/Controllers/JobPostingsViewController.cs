@@ -1,7 +1,9 @@
-using Alumni.Business.DTOs.JobApplication;
+using System.Security.Claims;
 using Alumni.Business.DTOs.JobPosting;
 using Alumni.DataAccess.Context;
 using Alumni.Domain.Entities;
+using Alumni.Domain.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,32 +14,42 @@ namespace Alumni.API.Controllers;
 public class JobPostingsViewController : Controller
 {
     private readonly AlumniDbContext _db;
+    private readonly IUserRepository _userRepository;
 
-    public JobPostingsViewController(AlumniDbContext db)
+    public JobPostingsViewController(AlumniDbContext db, IUserRepository userRepository)
     {
         _db = db;
+        _userRepository = userRepository;
     }
 
     /// <summary>İş ilanları listesi UI görünümü.</summary>
     [HttpGet("")]
+    [AllowAnonymous]
     public async Task<IActionResult> Index()
     {
-        var postings = await _db.JobPostings.Include(j => j.Company).Include(j => j.Applications).OrderByDescending(j => j.CreatedAt).ToListAsync();
+        var postings = await _db.JobPostings
+            .Include(j => j.Company)
+            .Include(j => j.Applications)
+            .OrderByDescending(j => j.CreatedAt)
+            .ToListAsync();
         ViewBag.Companies = await _db.Companies.ToListAsync();
         return View("~/Views/JobPostings/Index.cshtml", postings);
     }
 
-    /// <summary>Yeni ilan oluşturma sayfası.</summary>
+    /// <summary>Yeni ilan oluşturma sayfası. (Admin, Academician)</summary>
     [HttpGet("create")]
+    [Authorize(Roles = "Admin,Academician")]
     public async Task<IActionResult> Create()
     {
         ViewBag.Companies = await _db.Companies.ToListAsync();
         return View("~/Views/JobPostings/Create.cshtml", new CreateJobPostingRequest());
     }
 
-    /// <summary>Yeni ilanı kaydeder.</summary>
+    /// <summary>Yeni ilanı kaydeder. (Admin, Academician)</summary>
     [HttpPost("create")]
     [HttpPost("")]
+    [Authorize(Roles = "Admin,Academician")]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([FromForm] CreateJobPostingRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Title))
@@ -90,15 +102,19 @@ public class JobPostingsViewController : Controller
         _db.JobPostings.Add(posting);
         await _db.SaveChangesAsync();
 
-        TempData["SuccessMessage"] = $"'{posting.Title}' ilanı başarıyla yayımlandı!";
+        TempData["SuccessMessage"] = $"'{posting.Title}' ilanı başarıyla yayımlandı.";
         return RedirectToAction(nameof(Index));
     }
 
-    /// <summary>İlan detay ve başvuru sayfası.</summary>
+    /// <summary>İlan detay sayfası.</summary>
     [HttpGet("{id:int}")]
+    [AllowAnonymous]
     public async Task<IActionResult> Details(int id)
     {
-        var posting = await _db.JobPostings.Include(j => j.Company).Include(j => j.Applications).FirstOrDefaultAsync(j => j.Id == id);
+        var posting = await _db.JobPostings
+            .Include(j => j.Company)
+            .Include(j => j.Applications)
+            .FirstOrDefaultAsync(j => j.Id == id);
         if (posting == null)
         {
             TempData["ErrorMessage"] = "İlan bulunamadı.";
@@ -108,8 +124,9 @@ public class JobPostingsViewController : Controller
         return View("~/Views/JobPostings/Details.cshtml", posting);
     }
 
-    /// <summary>İlana başvuru yapma formu.</summary>
+    /// <summary>İlana başvuru yapma formu. (Giriş gerekli)</summary>
     [HttpGet("{id:int}/apply")]
+    [Authorize]
     public async Task<IActionResult> Apply(int id)
     {
         var posting = await _db.JobPostings.Include(j => j.Company).FirstOrDefaultAsync(j => j.Id == id);
@@ -119,39 +136,50 @@ public class JobPostingsViewController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        ViewBag.CurrentUserName = User.Identity?.Name ?? string.Empty;
+        ViewBag.CurrentUserEmail = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
         return View("~/Views/JobPostings/Apply.cshtml", posting);
     }
 
-    /// <summary>Başvuru işlemini kaydeder.</summary>
+    /// <summary>Başvuru işlemini giriş yapmış kullanıcının kimliği (claims) üzerinden kaydeder.</summary>
     [HttpPost("{id:int}/apply")]
-    public async Task<IActionResult> SubmitApplication(int id, [FromForm] string applicantName, [FromForm] string applicantEmail, [FromForm] string? coverLetter, [FromForm] string? resumeUrl)
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SubmitApplication(
+        int id,
+        [FromForm] string? applicantName,
+        [FromForm] string? applicantEmail,
+        [FromForm] string? coverLetter,
+        [FromForm] string? resumeUrl)
     {
         var posting = await _db.JobPostings.FindAsync(id);
-        if (posting == null) return NotFound();
+        if (posting == null)
+            return NotFound();
 
-        var user = await _db.Users.FirstOrDefaultAsync();
-        if (user == null)
-        {
-            user = new User
-            {
-                FirstName = applicantName,
-                LastName = "Aday",
-                Email = applicantEmail,
-                PasswordHash = "Secret123!",
-                Role = Domain.Enums.UserRole.Alumni
-            };
-            _db.Users.Add(user);
-            await _db.SaveChangesAsync();
-        }
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdStr, out var currentUserId))
+            return RedirectToAction("Login", "Account", new { returnUrl = $"/job-postings/{id}/apply" });
+
+        var currentUser = await _userRepository.GetByIdAsync(currentUserId);
+        if (currentUser == null || !currentUser.IsActive)
+            return RedirectToAction("Login", "Account");
+
+        var fullName = !string.IsNullOrWhiteSpace(applicantName)
+            ? applicantName.Trim()
+            : $"{currentUser.FirstName} {currentUser.LastName}";
+
+        var email = !string.IsNullOrWhiteSpace(applicantEmail)
+            ? applicantEmail.Trim()
+            : currentUser.Email;
 
         var app = new JobApplication
         {
             JobPostingId = id,
-            UserId = user.Id,
-            ApplicantName = applicantName,
-            ApplicantEmail = applicantEmail,
-            CoverLetter = coverLetter,
-            ResumeUrl = resumeUrl,
+            UserId = currentUser.Id, // Formdan değil, giriş yapan kullanıcının claims bilgisinden alınır
+            ApplicantName = fullName,
+            ApplicantEmail = email,
+            CoverLetter = coverLetter?.Trim(),
+            ResumeUrl = resumeUrl?.Trim(),
             Status = "Beklemede",
             AppliedAt = DateTime.UtcNow
         };
@@ -159,7 +187,7 @@ public class JobPostingsViewController : Controller
         _db.JobApplications.Add(app);
         await _db.SaveChangesAsync();
 
-        TempData["SuccessMessage"] = $"'{posting.Title}' pozisyonuna başvurunuz başarıyla alındı!";
+        TempData["SuccessMessage"] = $"'{posting.Title}' pozisyonuna başvurunuz alındı.";
         return Redirect("/applications");
     }
 }

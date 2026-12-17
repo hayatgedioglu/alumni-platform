@@ -1,0 +1,192 @@
+@using Alumni.Domain.Enums
+@model Alumni.API.Models.AdminUsersViewModel
+@{
+    ViewData["Title"] = "Kullanıcı ve Rol Yönetimi";
+}
+
+<div class="page-header">
+    <div>
+        <div class="page-eyebrow">
+            <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+            <span>Admin Paneli</span>
+        </div>
+        <h1 class="page-title">Kullanıcı ve Rol Yönetimi</h1>
+        <p class="page-subtitle">SQLite veritabanındaki tüm hesapları arayın, filtreleyin, rollerini değiştirin ve hesap durumlarını yönetin.</p>
+    </div>
+    <div class="page-actions">
+        <a href="/Admin" class="btn-al btn-al-secondary">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Özet Panele Dön</span>
+        </a>
+    </div>
+</div>
+
+<!-- Arama ve Filtre Çubuğu -->
+<div class="al-card mb-4">
+    <div class="al-card-body">
+        <form method="get" action="/Admin/Users" class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label for="search" class="al-form-label">Ad, Soyad veya E-Posta Ara</label>
+                <input type="text" class="form-control" id="search" name="search" value="@Model.Search" placeholder="Örn: admin@alumni.local veya Ahmet..." />
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <label for="role" class="al-form-label">Rol Filtresi</label>
+                <select class="form-select" id="role" name="role">
+                    <option value="">Tüm Roller</option>
+                    <option value="Admin" selected="@(Model.RoleFilter == "Admin")">Admin</option>
+                    <option value="Alumni" selected="@(Model.RoleFilter == "Alumni")">Alumni (Mezun)</option>
+                    <option value="Academician" selected="@(Model.RoleFilter == "Academician")">Academician (Akademisyen)</option>
+                </select>
+            </div>
+            <div class="col-sm-6 col-md-2">
+                <label for="status" class="al-form-label">Durum</label>
+                <select class="form-select" id="status" name="status">
+                    <option value="">Tümü</option>
+                    <option value="active" selected="@(Model.StatusFilter == "active")">Aktif</option>
+                    <option value="passive" selected="@(Model.StatusFilter == "passive")">Pasif</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn-al btn-al-primary flex-grow-1">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <span>Filtrele</span>
+                </button>
+                @if (!string.IsNullOrWhiteSpace(Model.Search) || !string.IsNullOrWhiteSpace(Model.RoleFilter) || !string.IsNullOrWhiteSpace(Model.StatusFilter))
+                {
+                    <a href="/Admin/Users" class="btn-al btn-al-secondary" aria-label="Filtreleri temizle" title="Temizle">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                    </a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Kullanıcı Tablosu -->
+<div class="al-card">
+    <div class="al-card-header">
+        <h2 class="al-card-title">
+            <i class="bi bi-people text-primary" aria-hidden="true"></i>
+            <span>Kayıtlı Hesaplar</span>
+        </h2>
+        <span class="al-badge al-badge-primary">@Model.Users.Count() kullanıcı</span>
+    </div>
+
+    @if (!Model.Users.Any())
+    {
+        <div class="empty-state">
+            <div class="empty-state-icon" aria-hidden="true"><i class="bi bi-search"></i></div>
+            <h3 class="empty-state-title">Kriterlere uygun kullanıcı bulunamadı</h3>
+            <p class="empty-state-text">Arama terimini veya filtre seçimlerini değiştirerek tekrar deneyebilirsiniz.</p>
+            <a href="/Admin/Users" class="btn-al btn-al-secondary btn-al-sm">Filtreleri Temizle</a>
+        </div>
+    }
+    else
+    {
+        <div class="al-table-wrap">
+            <table class="al-table">
+                <thead>
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Ad Soyad</th>
+                        <th scope="col">E-Posta</th>
+                        <th scope="col">Rol Yönetimi</th>
+                        <th scope="col">Durum</th>
+                        <th scope="col">Kayıt Tarihi</th>
+                        <th scope="col" class="text-end">Hesap İşlemi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in Model.Users)
+                    {
+                        var isSelf = user.Id == Model.CurrentAdminId;
+                        var roleBadge = user.Role switch
+                        {
+                            UserRole.Admin => "al-badge-danger",
+                            UserRole.Academician => "al-badge-success",
+                            _ => "al-badge-primary"
+                        };
+
+                        <tr>
+                            <td class="fw-semibold text-muted">#@user.Id</td>
+                            <td class="fw-semibold">
+                                @user.FirstName @user.LastName
+                                @if (isSelf)
+                                {
+                                    <span class="al-badge al-badge-info ms-1">Siz</span>
+                                }
+                            </td>
+                            <td><code>@user.Email</code></td>
+                            <td>
+                                @if (isSelf)
+                                {
+                                    <span class="al-badge @roleBadge">@user.Role</span>
+                                    <span class="al-field-hint m-0">Kendi rolünüz değiştirilemez</span>
+                                }
+                                else
+                                {
+                                    <form method="post" action="/Admin/Users/@user.Id/role" class="d-flex align-items-center gap-2">
+                                        @Html.AntiForgeryToken()
+                                        <label for="role-@user.Id" class="visually-hidden">@user.FirstName @user.LastName rol seçimi</label>
+                                        <select id="role-@user.Id" name="role" class="form-select form-select-sm" style="min-width: 135px;">
+                                            <option value="@UserRole.Alumni" selected="@(user.Role == UserRole.Alumni)">Alumni</option>
+                                            <option value="@UserRole.Academician" selected="@(user.Role == UserRole.Academician)">Academician</option>
+                                            <option value="@UserRole.Admin" selected="@(user.Role == UserRole.Admin)">Admin</option>
+                                        </select>
+                                        <button type="submit" class="btn-al btn-al-secondary btn-al-sm" aria-label="@user.FirstName @user.LastName rolünü kaydet">
+                                            <i class="bi bi-check-lg" aria-hidden="true"></i>
+                                            <span>Kaydet</span>
+                                        </button>
+                                    </form>
+                                }
+                            </td>
+                            <td>
+                                @if (user.IsActive)
+                                {
+                                    <span class="al-badge al-badge-success">
+                                        <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                                        <span>Aktif</span>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="al-badge al-badge-neutral">
+                                        <i class="bi bi-pause-circle" aria-hidden="true"></i>
+                                        <span>Pasif</span>
+                                    </span>
+                                }
+                            </td>
+                            <td class="small text-muted text-nowrap">@user.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td class="text-end">
+                                @if (isSelf)
+                                {
+                                    <span class="small text-muted">Korumalı hesap</span>
+                                }
+                                else
+                                {
+                                    <form method="post" action="/Admin/Users/@user.Id/toggle-active" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        @if (user.IsActive)
+                                        {
+                                            <button type="submit" class="btn-al btn-al-ghost-danger btn-al-sm" onclick="return confirm('@user.FirstName @user.LastName hesabını pasif duruma almak istediğinize emin misiniz?');">
+                                                <i class="bi bi-person-slash" aria-hidden="true"></i>
+                                                <span>Pasif Yap</span>
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="submit" class="btn-al btn-al-secondary btn-al-sm">
+                                                <i class="bi bi-person-check" aria-hidden="true"></i>
+                                                <span>Aktif Yap</span>
+                                            </button>
+                                        }
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

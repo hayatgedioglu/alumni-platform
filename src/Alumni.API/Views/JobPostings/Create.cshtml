@@ -32,6 +32,7 @@
             </div>
             <div class="al-card-body">
                 <form method="post" action="/job-postings/create">
+                    @Html.AntiForgeryToken()
                     <div class="row mb-3 g-3">
                         <div class="col-md-6">
                             <label for="companyId" class="al-form-label">Şirket <span class="required-mark" aria-hidden="true">*</span></label>

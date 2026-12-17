@@ -1,0 +1,222 @@
+@model Alumni.API.Models.AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Admin Paneli";
+}
+
+<div class="page-header">
+    <div>
+        <div class="page-eyebrow">
+            <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+            <span>Yönetim Merkezi</span>
+        </div>
+        <h1 class="page-title">Admin Paneli</h1>
+        <p class="page-subtitle">Platform genelindeki kullanıcıları, rolleri, iş ilanlarını, başvuruları ve duyuruları buradan izleyin.</p>
+    </div>
+    <div class="page-actions">
+        <a href="/Admin/Users" class="btn-al btn-al-primary">
+            <i class="bi bi-people-fill" aria-hidden="true"></i>
+            <span>Kullanıcı ve Rol Yönetimi</span>
+        </a>
+        <a href="/swagger" target="_blank" rel="noopener noreferrer" class="btn-al btn-al-secondary">
+            <i class="bi bi-code-slash" aria-hidden="true"></i>
+            <span>Swagger API</span>
+        </a>
+    </div>
+</div>
+
+<!-- Genel Özet Kartları -->
+<section class="row g-3 mb-4" aria-label="Platform genel istatistikleri">
+    <div class="col-6 col-lg-3">
+        <div class="stat-card">
+            <div>
+                <div class="stat-label">Toplam Kullanıcı</div>
+                <p class="stat-value">@Model.TotalUsers</p>
+            </div>
+            <div class="stat-icon stat-icon-primary" aria-hidden="true">
+                <i class="bi bi-people-fill"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card">
+            <div>
+                <div class="stat-label">İş İlanları</div>
+                <p class="stat-value">@Model.TotalJobs</p>
+            </div>
+            <div class="stat-icon stat-icon-success" aria-hidden="true">
+                <i class="bi bi-briefcase-fill"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card">
+            <div>
+                <div class="stat-label">Başvurular</div>
+                <p class="stat-value">@Model.TotalApplications</p>
+            </div>
+            <div class="stat-icon stat-icon-warning" aria-hidden="true">
+                <i class="bi bi-inbox-fill"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card">
+            <div>
+                <div class="stat-label">Duyurular</div>
+                <p class="stat-value">@Model.TotalAnnouncements</p>
+            </div>
+            <div class="stat-icon stat-icon-info" aria-hidden="true">
+                <i class="bi bi-megaphone-fill"></i>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Rol Bazında Dağılım -->
+<section class="row g-3 mb-5" aria-label="Rol bazında kullanıcı sayıları">
+    <div class="col-md-4">
+        <div class="al-card">
+            <div class="al-card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="al-badge al-badge-danger mb-2">Admin</span>
+                    <div class="stat-label">Yönetici Hesapları</div>
+                    <p class="stat-value">@Model.AdminCount</p>
+                </div>
+                <a href="/Admin/Users?role=Admin" class="btn-al btn-al-secondary btn-al-sm">Filtrele</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="al-card">
+            <div class="al-card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="al-badge al-badge-primary mb-2">Alumni</span>
+                    <div class="stat-label">Mezun Hesapları</div>
+                    <p class="stat-value">@Model.AlumniCount</p>
+                </div>
+                <a href="/Admin/Users?role=Alumni" class="btn-al btn-al-secondary btn-al-sm">Filtrele</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="al-card">
+            <div class="al-card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="al-badge al-badge-success mb-2">Academician</span>
+                    <div class="stat-label">Akademisyen Hesapları</div>
+                    <p class="stat-value">@Model.AcademicianCount</p>
+                </div>
+                <a href="/Admin/Users?role=Academician" class="btn-al btn-al-secondary btn-al-sm">Filtrele</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Alt Bölüm: Son Kayıtlar ve Hızlı Kısayollar -->
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="al-card h-100">
+            <div class="al-card-header">
+                <h2 class="al-card-title">
+                    <i class="bi bi-clock-history text-primary" aria-hidden="true"></i>
+                    <span>Son Kayıt Olan Kullanıcılar</span>
+                </h2>
+                <a href="/Admin/Users" class="btn-al btn-al-secondary btn-al-sm">
+                    <span>Tümünü Yönet</span>
+                    <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </a>
+            </div>
+
+            @if (!Model.RecentUsers.Any())
+            {
+                <div class="empty-state">
+                    <div class="empty-state-icon" aria-hidden="true"><i class="bi bi-people"></i></div>
+                    <h3 class="empty-state-title">Kayıtlı kullanıcı bulunmuyor</h3>
+                    <p class="empty-state-text">Yeni kullanıcılar kayıt olduğunda burada listelenecektir.</p>
+                </div>
+            }
+            else
+            {
+                <div class="al-table-wrap">
+                    <table class="al-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Ad Soyad</th>
+                                <th scope="col">E-Posta</th>
+                                <th scope="col">Rol</th>
+                                <th scope="col">Durum</th>
+                                <th scope="col">Kayıt Tarihi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var user in Model.RecentUsers)
+                            {
+                                var roleBadge = user.Role.ToString() switch
+                                {
+                                    "Admin" => "al-badge-danger",
+                                    "Academician" => "al-badge-success",
+                                    _ => "al-badge-primary"
+                                };
+                                <tr>
+                                    <td class="fw-semibold">@user.FirstName @user.LastName</td>
+                                    <td><code>@user.Email</code></td>
+                                    <td><span class="al-badge @roleBadge">@user.Role</span></td>
+                                    <td>
+                                        @if (user.IsActive)
+                                        {
+                                            <span class="al-badge al-badge-success">Aktif</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="al-badge al-badge-neutral">Pasif</span>
+                                        }
+                                    </td>
+                                    <td class="small text-muted text-nowrap">@user.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="al-card h-100">
+            <div class="al-card-header">
+                <h2 class="al-card-title">
+                    <i class="bi bi-lightning-charge text-primary" aria-hidden="true"></i>
+                    <span>Yönetim Kısayolları</span>
+                </h2>
+            </div>
+            <div class="al-card-body d-flex flex-column gap-2">
+                <a href="/Admin/Users" class="btn-al btn-al-primary justify-content-start">
+                    <i class="bi bi-person-gear" aria-hidden="true"></i>
+                    <span>Kullanıcı Rol ve Durum Yönetimi</span>
+                </a>
+                <a href="/job-postings/create" class="btn-al btn-al-secondary justify-content-start">
+                    <i class="bi bi-briefcase" aria-hidden="true"></i>
+                    <span>Yeni İş İlanı Yayınla</span>
+                </a>
+                <a href="/announcements/create" class="btn-al btn-al-secondary justify-content-start">
+                    <i class="bi bi-megaphone" aria-hidden="true"></i>
+                    <span>Yeni Duyuru Yayınla</span>
+                </a>
+                <a href="/applications" class="btn-al btn-al-secondary justify-content-start">
+                    <i class="bi bi-inbox" aria-hidden="true"></i>
+                    <span>Tüm Başvuruları İncele</span>
+                </a>
+
+                <hr class="my-2" />
+                <div class="small text-muted d-flex justify-content-between">
+                    <span>Aktif Hesaplar:</span>
+                    <strong class="text-success">@Model.ActiveUsersCount</strong>
+                </div>
+                <div class="small text-muted d-flex justify-content-between">
+                    <span>Pasif Hesaplar:</span>
+                    <strong class="text-secondary">@Model.PassiveUsersCount</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

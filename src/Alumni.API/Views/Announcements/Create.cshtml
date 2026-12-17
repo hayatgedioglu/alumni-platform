@@ -31,6 +31,7 @@
             </div>
             <div class="al-card-body">
                 <form method="post" action="/announcements/create">
+                    @Html.AntiForgeryToken()
                     <div class="mb-3">
                         <label for="title" class="al-form-label">Duyuru Başlığı <span class="required-mark" aria-hidden="true">*</span></label>
                         <input type="text" class="form-control" id="title" name="Title" placeholder="Örn: 2026 Mezuniyet Töreni Programı" required />

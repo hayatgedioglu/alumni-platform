@@ -1,6 +1,7 @@
 @model IEnumerable<Alumni.Domain.Entities.JobApplication>
 @{
-    ViewData["Title"] = "Başvurular";
+    var isPersonalView = ViewBag.IsPersonalView is bool b && b;
+    ViewData["Title"] = isPersonalView ? "Başvurularım" : "Başvurular";
 }
 
 <div class="page-header">
@@ -9,8 +10,12 @@
             <i class="bi bi-inbox-fill" aria-hidden="true"></i>
             <span>Kariyer Takibi</span>
         </div>
-        <h1 class="page-title">İş ve Staj Başvuruları</h1>
-        <p class="page-subtitle">Platform üzerinden yapılan tüm aday başvurularını ve güncel değerlendirme durumlarını izleyin.</p>
+        <h1 class="page-title">@(isPersonalView ? "Başvurularım" : "İş ve Staj Başvuruları")</h1>
+        <p class="page-subtitle">
+            @(isPersonalView
+                ? "Hesabınızla yaptığınız tüm iş ve staj başvurularının güncel durumunu buradan takip edebilirsiniz."
+                : "Platform üzerinden yapılan tüm aday başvurularını ve güncel değerlendirme durumlarını izleyin.")
+        </p>
     </div>
     <div class="page-actions">
         <a href="/job-postings" class="btn-al btn-al-primary">
@@ -24,7 +29,7 @@
     <div class="al-card-header">
         <h2 class="al-card-title">
             <i class="bi bi-list-check text-primary" aria-hidden="true"></i>
-            <span>Alınan Başvurular</span>
+            <span>@(isPersonalView ? "Yaptığım Başvurular" : "Alınan Başvurular")</span>
         </h2>
         <span class="al-badge al-badge-primary">@Model.Count() başvuru</span>
     </div>
@@ -35,8 +40,10 @@
             <div class="empty-state-icon" aria-hidden="true">
                 <i class="bi bi-inbox"></i>
             </div>
-            <h3 class="empty-state-title">Henüz yapılmış bir başvuru bulunmuyor</h3>
-            <p class="empty-state-text">Açık iş ve staj ilanlarına göz atarak ilk başvurunuzu hemen oluşturabilirsiniz.</p>
+            <h3 class="empty-state-title">
+                @(isPersonalView ? "Henüz bir başvurunuz bulunmuyor" : "Henüz yapılmış bir başvuru bulunmuyor")
+            </h3>
+            <p class="empty-state-text">Açık iş ve staj ilanlarına göz atarak hemen yeni bir başvuru oluşturabilirsiniz.</p>
             <a href="/job-postings" class="btn-al btn-al-primary">
                 <i class="bi bi-briefcase" aria-hidden="true"></i>
                 <span>İlanlara Göz At</span>
@@ -50,7 +57,10 @@
                 <thead>
                     <tr>
                         <th scope="col">ID</th>
-                        <th scope="col">Aday Bilgisi</th>
+                        @if (!isPersonalView)
+                        {
+                            <th scope="col">Aday Bilgisi</th>
+                        }
                         <th scope="col">Pozisyon</th>
                         <th scope="col">Şirket</th>
                         <th scope="col">Başvuru Tarihi</th>
@@ -71,11 +81,23 @@
 
                         <tr>
                             <td class="fw-semibold text-muted">#@app.Id</td>
-                            <td>
-                                <div class="fw-semibold">@app.ApplicantName</div>
-                                <div class="small mt-1"><code>@app.ApplicantEmail</code></div>
+                            @if (!isPersonalView)
+                            {
+                                <td>
+                                    <div class="fw-semibold">@app.ApplicantName</div>
+                                    <div class="small mt-1"><code>@app.ApplicantEmail</code></div>
+                                </td>
+                            }
+                            <td class="fw-semibold">
+                                @if (app.JobPosting != null)
+                                {
+                                    <a href="/job-postings/@app.JobPostingId" class="text-decoration-none text-dark">@app.JobPosting.Title</a>
+                                }
+                                else
+                                {
+                                    <span>Pozisyon #@app.JobPostingId</span>
+                                }
                             </td>
-                            <td class="fw-semibold">@app.JobPosting?.Title</td>
                             <td>
                                 <span class="al-badge al-badge-neutral">
                                     <i class="bi bi-building" aria-hidden="true"></i>

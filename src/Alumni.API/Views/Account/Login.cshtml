@@ -1,0 +1,81 @@
+@model Alumni.API.Models.LoginViewModel
+@{
+    ViewData["Title"] = "Giriş Yap";
+}
+
+<div class="page-header">
+    <div>
+        <div class="page-eyebrow">
+            <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+            <span>Oturum Aç</span>
+        </div>
+        <h1 class="page-title">Hesabınıza Giriş Yapın</h1>
+        <p class="page-subtitle">Başvurularınızı yönetmek, ilanlara başvurmak veya yönetim araçlarına erişmek için giriş yapın.</p>
+    </div>
+    <div class="page-actions">
+        <a href="/Account/Register" class="btn-al btn-al-secondary">
+            <i class="bi bi-person-plus" aria-hidden="true"></i>
+            <span>Kayıt Ol</span>
+        </a>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-5">
+        <div class="al-card">
+            <div class="al-card-header">
+                <h2 class="al-card-title">
+                    <i class="bi bi-shield-lock text-primary" aria-hidden="true"></i>
+                    <span>Kullanıcı Girişi</span>
+                </h2>
+            </div>
+            <div class="al-card-body">
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="al-alert al-alert-danger" role="alert">
+                        <div class="al-alert-content">
+                            <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+                            <div>
+                                @foreach (var err in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                                {
+                                    <div>@err.ErrorMessage</div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <form method="post" action="/Account/Login" novalidate>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="ReturnUrl" value="@Model?.ReturnUrl" />
+
+                    <div class="mb-3">
+                        <label for="Email" class="al-form-label">E-Posta Adresi <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input type="email" class="form-control" id="Email" name="Email" value="@Model?.Email" placeholder="ornek@universite.edu.tr" autocomplete="email" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="Password" class="al-form-label">Şifre <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input type="password" class="form-control" id="Password" name="Password" autocomplete="current-password" required />
+                    </div>
+
+                    <div class="mb-4 form-check">
+                        <input type="checkbox" class="form-check-input" id="RememberMe" name="RememberMe" value="true" checked="@(Model?.RememberMe == true)" />
+                        <label class="form-check-label" for="RememberMe">Beni hatırla (14 gün boyunca oturumu açık tut)</label>
+                    </div>
+
+                    <button type="submit" class="btn-al btn-al-primary w-100 btn-al-lg">
+                        <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                        <span>Giriş Yap</span>
+                    </button>
+                </form>
+            </div>
+            <div class="al-card-footer justify-content-center">
+                <span class="small text-muted">
+                    Henüz hesabınız yok mu?
+                    <a href="/Account/Register" class="fw-semibold text-decoration-none">Hemen Kayıt Olun</a>
+                </span>
+            </div>
+        </div>
+    </div>
+</div>

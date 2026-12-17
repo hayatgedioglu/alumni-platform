@@ -1,12 +1,15 @@
 using Alumni.Business.DTOs.User;
 using Alumni.Business.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Alumni.API.Controllers;
 
 /// <summary>
-/// UserController: Kullanıcı yönetimi MVC View katmanı controller'ı (without database).
+/// UserController: Kullanıcı yönetimi MVC View katmanı controller'ı.
 /// Route: /users
+/// - Listeleme ve Detay: Admin ve Academician
+/// - Oluşturma, Düzenleme, Silme: Yalnızca Admin
 /// </summary>
 [Route("users")]
 [ApiExplorerSettings(IgnoreApi = true)]
@@ -21,6 +24,7 @@ public class UserController : Controller
 
     /// <summary>READ ALL: GET /users -> Kullanıcıları listeleyen View.</summary>
     [HttpGet("")]
+    [Authorize(Roles = "Admin,Academician")]
     public IActionResult Index()
     {
         var users = _userStore.GetAll();
@@ -29,6 +33,7 @@ public class UserController : Controller
 
     /// <summary>CREATE VIEW: GET /users/create -> Kullanıcı ekleme form sayfası.</summary>
     [HttpGet("create")]
+    [Authorize(Roles = "Admin")]
     public IActionResult Create()
     {
         return View("~/Views/Users/Create.cshtml", new CreateUserRequest());
@@ -37,6 +42,8 @@ public class UserController : Controller
     /// <summary>CREATE ACTION: POST /users/create veya POST /users -> Kullanıcı oluşturur.</summary>
     [HttpPost("create")]
     [HttpPost("")]
+    [Authorize(Roles = "Admin")]
+    [ValidateAntiForgeryToken]
     public IActionResult Create([FromForm] CreateUserRequest request)
     {
         var (newUser, error) = _userStore.Create(request);
@@ -46,13 +53,14 @@ public class UserController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        TempData["SuccessMessage"] = $"'{newUser!.FirstName} {newUser.LastName}' başarıyla oluşturuldu! (ID: #{newUser.Id})";
+        TempData["SuccessMessage"] = $"'{newUser!.FirstName} {newUser.LastName}' başarıyla oluşturuldu. (ID: #{newUser.Id})";
         return RedirectToAction(nameof(Index));
     }
 
     /// <summary>READ ONE (DETAILS): GET /users/details/{id} -> Kullanıcı detay görünümü.</summary>
     [HttpGet("details/{id:int}")]
     [HttpGet("{id:int}")]
+    [Authorize(Roles = "Admin,Academician")]
     public IActionResult Details(int id)
     {
         var user = _userStore.GetById(id);
@@ -67,6 +75,7 @@ public class UserController : Controller
 
     /// <summary>UPDATE VIEW: GET /users/edit/{id} -> Kullanıcı düzenleme sayfası.</summary>
     [HttpGet("edit/{id:int}")]
+    [Authorize(Roles = "Admin")]
     public IActionResult Edit(int id)
     {
         var user = _userStore.GetById(id);
@@ -81,6 +90,8 @@ public class UserController : Controller
 
     /// <summary>UPDATE ACTION: POST /users/edit/{id} -> Güncellemeyi kaydeder.</summary>
     [HttpPost("edit/{id:int}")]
+    [Authorize(Roles = "Admin")]
+    [ValidateAntiForgeryToken]
     public IActionResult Edit(int id, [FromForm] UpdateUserRequest request)
     {
         var (updatedUser, error) = _userStore.Update(id, request);
@@ -96,6 +107,8 @@ public class UserController : Controller
 
     /// <summary>DELETE ACTION: POST /users/delete/{id} -> Kullanıcıyı siler.</summary>
     [HttpPost("delete/{id:int}")]
+    [Authorize(Roles = "Admin")]
+    [ValidateAntiForgeryToken]
     public IActionResult Delete(int id)
     {
         var user = _userStore.GetById(id);

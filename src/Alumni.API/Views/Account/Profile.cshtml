@@ -1,0 +1,156 @@
+@model Alumni.API.Models.ProfileViewModel
+@{
+    ViewData["Title"] = "Profilim";
+    var passwordErrors = ViewBag.PasswordErrors as IEnumerable<string> ?? Enumerable.Empty<string>();
+    var roleBadgeClass = Model.Role switch
+    {
+        "Admin" => "al-badge-danger",
+        "Academician" => "al-badge-success",
+        _ => "al-badge-primary"
+    };
+}
+
+<div class="page-header">
+    <div>
+        <div class="page-eyebrow">
+            <i class="bi bi-person-circle" aria-hidden="true"></i>
+            <span>Hesap Yönetimi</span>
+        </div>
+        <h1 class="page-title">Profilim</h1>
+        <p class="page-subtitle">Kişisel bilgilerinizi görüntüleyin, güncelleyin ve hesap güvenliği için şifrenizi değiştirin.</p>
+    </div>
+    <div class="page-actions">
+        @if (User.IsInRole("Alumni"))
+        {
+            <a href="/applications" class="btn-al btn-al-secondary">
+                <i class="bi bi-inbox" aria-hidden="true"></i>
+                <span>Başvurularım</span>
+            </a>
+        }
+        @if (User.IsInRole("Admin"))
+        {
+            <a href="/Admin" class="btn-al btn-al-secondary">
+                <i class="bi bi-shield-lock" aria-hidden="true"></i>
+                <span>Admin Paneli</span>
+            </a>
+        }
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Sol: Hesap Özeti ve Profil Güncelleme -->
+    <div class="col-lg-6">
+        <div class="al-card h-100">
+            <div class="al-card-header">
+                <h2 class="al-card-title">
+                    <i class="bi bi-person-vcard text-primary" aria-hidden="true"></i>
+                    <span>Kişisel Bilgiler</span>
+                </h2>
+                <span class="al-badge @roleBadgeClass">@Model.Role</span>
+            </div>
+            <div class="al-card-body">
+                <div class="row mb-3">
+                    <div class="col-sm-7">
+                        <div class="detail-label">E-Posta Adresi</div>
+                        <div class="detail-value mb-2"><code>@Model.Email</code></div>
+                    </div>
+                    <div class="col-sm-5">
+                        <div class="detail-label">Kayıt Tarihi</div>
+                        <div class="detail-value mb-2">@Model.CreatedAt.ToString("dd.MM.yyyy")</div>
+                    </div>
+                </div>
+
+                <hr class="my-3" />
+
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="al-alert al-alert-danger" role="alert">
+                        <div class="al-alert-content">
+                            <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+                            <div>
+                                @foreach (var err in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                                {
+                                    <div>@err.ErrorMessage</div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <form method="post" action="/Account/Profile" novalidate>
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label for="FirstName" class="al-form-label">Ad <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input type="text" class="form-control" id="FirstName" name="FirstName" value="@Model.FirstName" required />
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="LastName" class="al-form-label">Soyad <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input type="text" class="form-control" id="LastName" name="LastName" value="@Model.LastName" required />
+                    </div>
+
+                    <button type="submit" class="btn-al btn-al-primary">
+                        <i class="bi bi-check-lg" aria-hidden="true"></i>
+                        <span>Bilgilerimi Güncelle</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sağ: Şifre Değiştirme -->
+    <div class="col-lg-6">
+        <div class="al-card h-100">
+            <div class="al-card-header">
+                <h2 class="al-card-title">
+                    <i class="bi bi-key text-primary" aria-hidden="true"></i>
+                    <span>Şifre Değiştir</span>
+                </h2>
+            </div>
+            <div class="al-card-body">
+                @if (passwordErrors.Any())
+                {
+                    <div class="al-alert al-alert-danger" role="alert">
+                        <div class="al-alert-content">
+                            <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+                            <div>
+                                <ul class="mb-0 ps-3">
+                                    @foreach (var err in passwordErrors)
+                                    {
+                                        <li>@err</li>
+                                    }
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <form method="post" action="/Account/ChangePassword" novalidate>
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label for="CurrentPassword" class="al-form-label">Mevcut Şifre <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input type="password" class="form-control" id="CurrentPassword" name="CurrentPassword" autocomplete="current-password" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="NewPassword" class="al-form-label">Yeni Şifre <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input type="password" class="form-control" id="NewPassword" name="NewPassword" autocomplete="new-password" aria-describedby="newPasswordHint" required />
+                        <span id="newPasswordHint" class="al-field-hint">En az 8 karakter, en az 1 harf ve 1 rakam içermelidir.</span>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="ConfirmNewPassword" class="al-form-label">Yeni Şifre Tekrar <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input type="password" class="form-control" id="ConfirmNewPassword" name="ConfirmNewPassword" autocomplete="new-password" required />
+                    </div>
+
+                    <button type="submit" class="btn-al btn-al-primary">
+                        <i class="bi bi-shield-check" aria-hidden="true"></i>
+                        <span>Şifremi Güncelle</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

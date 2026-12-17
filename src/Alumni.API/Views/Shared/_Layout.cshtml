@@ -1,10 +1,38 @@
+@using System.Security.Claims
 @{
     var currentPath = Context.Request.Path.Value?.ToLowerInvariant() ?? "/";
     var isHome = currentPath == "/" || currentPath == "/home";
     var isUsers = currentPath.StartsWith("/users");
     var isJobs = currentPath.StartsWith("/job-postings");
     var isApps = currentPath.StartsWith("/applications");
-    var isAnnouncements = currentPath.StartsWith("/announcements");
+    var isAnnouncements = currentPath.StartsWith("/announcements") && !currentPath.StartsWith("/announcements/create");
+    var isAnnouncementCreate = currentPath.StartsWith("/announcements/create");
+    var isAdmin = currentPath.StartsWith("/admin");
+    var isProfile = currentPath.StartsWith("/account/profile");
+    var isLogin = currentPath.StartsWith("/account/login");
+    var isRegister = currentPath.StartsWith("/account/register");
+
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var userName = User.Identity?.Name ?? User.FindFirstValue(ClaimTypes.Email) ?? "Kullanıcı";
+    var userRole = User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
+    var isAdminRole = User.IsInRole("Admin");
+    var isAcademicianRole = User.IsInRole("Academician");
+    var isAlumniRole = User.IsInRole("Alumni");
+
+    var roleLabel = userRole switch
+    {
+        "Admin" => "Admin",
+        "Academician" => "Akademisyen",
+        "Alumni" => "Mezun",
+        _ => userRole
+    };
+
+    var roleBadgeModifier = userRole switch
+    {
+        "Alumni" => "nav-role-badge-alumni",
+        "Academician" => "nav-role-badge-academician",
+        _ => ""
+    };
 }
 <!DOCTYPE html>
 <html lang="tr">
@@ -45,21 +73,9 @@
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link @(isUsers ? "active" : "")" href="/users" @(isUsers ? "aria-current=\"page\"" : "")>
-                                <i class="bi bi-people" aria-hidden="true"></i>
-                                <span>Kullanıcılar</span>
-                            </a>
-                        </li>
-                        <li class="nav-item">
                             <a class="nav-link @(isJobs ? "active" : "")" href="/job-postings" @(isJobs ? "aria-current=\"page\"" : "")>
                                 <i class="bi bi-briefcase" aria-hidden="true"></i>
-                                <span>Kariyer &amp; İlanlar</span>
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link @(isApps ? "active" : "")" href="/applications" @(isApps ? "aria-current=\"page\"" : "")>
-                                <i class="bi bi-inbox" aria-hidden="true"></i>
-                                <span>Başvurular</span>
+                                <span>İlanlar</span>
                             </a>
                         </li>
                         <li class="nav-item">
@@ -68,13 +84,90 @@
                                 <span>Duyurular</span>
                             </a>
                         </li>
+
+                        @if (isAlumniRole)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link @(isApps ? "active" : "")" href="/applications" @(isApps ? "aria-current=\"page\"" : "")>
+                                    <i class="bi bi-inbox" aria-hidden="true"></i>
+                                    <span>Başvurularım</span>
+                                </a>
+                            </li>
+                        }
+
+                        @if (isAcademicianRole)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link @(isAnnouncementCreate ? "active" : "")" href="/announcements/create" @(isAnnouncementCreate ? "aria-current=\"page\"" : "")>
+                                    <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                                    <span>Duyuru Oluştur</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(isUsers ? "active" : "")" href="/users" @(isUsers ? "aria-current=\"page\"" : "")>
+                                    <i class="bi bi-people" aria-hidden="true"></i>
+                                    <span>Mezunlar</span>
+                                </a>
+                            </li>
+                        }
+
+                        @if (isAdminRole)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link @(isApps ? "active" : "")" href="/applications" @(isApps ? "aria-current=\"page\"" : "")>
+                                    <i class="bi bi-inbox" aria-hidden="true"></i>
+                                    <span>Başvurular</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(isUsers ? "active" : "")" href="/users" @(isUsers ? "aria-current=\"page\"" : "")>
+                                    <i class="bi bi-people" aria-hidden="true"></i>
+                                    <span>Kullanıcılar</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(isAdmin ? "active" : "")" href="/Admin" @(isAdmin ? "aria-current=\"page\"" : "")>
+                                    <i class="bi bi-shield-lock" aria-hidden="true"></i>
+                                    <span>Admin Paneli</span>
+                                </a>
+                            </li>
+                        }
                     </ul>
 
-                    <div class="d-flex align-items-center">
-                        <a href="/swagger" target="_blank" rel="noopener noreferrer" class="nav-swagger-btn">
-                            <i class="bi bi-code-slash" aria-hidden="true"></i>
-                            <span>Swagger API</span>
-                        </a>
+                    <div class="nav-user-group">
+                        @if (isAuthenticated)
+                        {
+                            <a href="/Account/Profile" class="nav-user-pill @(isProfile ? "active" : "")" aria-label="Profilim">
+                                <i class="bi bi-person-circle" aria-hidden="true"></i>
+                                <span>@userName</span>
+                                @if (!string.IsNullOrEmpty(roleLabel))
+                                {
+                                    <span class="nav-role-badge @roleBadgeModifier">@roleLabel</span>
+                                }
+                            </a>
+                            <a href="/Account/Profile" class="nav-link @(isProfile ? "active" : "")" @(isProfile ? "aria-current=\"page\"" : "")>
+                                <i class="bi bi-sliders" aria-hidden="true"></i>
+                                <span>Profilim</span>
+                            </a>
+                            <form method="post" action="/Account/Logout" class="d-inline m-0">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="nav-logout-btn">
+                                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                                    <span>Çıkış</span>
+                                </button>
+                            </form>
+                        }
+                        else
+                        {
+                            <a href="/Account/Login" class="nav-link @(isLogin ? "active" : "")" @(isLogin ? "aria-current=\"page\"" : "")>
+                                <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                                <span>Giriş Yap</span>
+                            </a>
+                            <a href="/Account/Register" class="btn-al btn-al-accent btn-al-sm @(isRegister ? "active" : "")">
+                                <i class="bi bi-person-plus-fill" aria-hidden="true"></i>
+                                <span>Kayıt Ol</span>
+                            </a>
+                        }
                     </div>
                 </div>
             </div>
@@ -116,11 +209,22 @@
                     <strong class="text-dark">Alumni</strong> &copy; 2026 — Üniversite Mezun ve Kariyer Ağı
                 </div>
                 <nav class="footer-links" aria-label="Alt bilgi bağlantıları">
-                    <a href="/users">Kullanıcılar</a>
                     <a href="/job-postings">İlanlar</a>
-                    <a href="/applications">Başvurular</a>
                     <a href="/announcements">Duyurular</a>
-                    <a href="/swagger">API</a>
+                    @if (isAuthenticated)
+                    {
+                        <a href="/Account/Profile">Profilim</a>
+                    }
+                    else
+                    {
+                        <a href="/Account/Login">Giriş Yap</a>
+                        <a href="/Account/Register">Kayıt Ol</a>
+                    }
+                    @if (isAdminRole)
+                    {
+                        <a href="/Admin">Admin Paneli</a>
+                    }
+                    <a href="/swagger" target="_blank" rel="noopener noreferrer">Swagger API</a>
                 </nav>
             </div>
         </div>

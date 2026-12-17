@@ -31,6 +31,7 @@
             </div>
             <div class="al-card-body">
                 <form method="post" action="/users/edit/@Model.Id">
+                    @Html.AntiForgeryToken()
                     <div class="mb-3">
                         <label for="firstName" class="al-form-label">Ad <span class="required-mark" aria-hidden="true">*</span></label>
                         <input type="text" class="form-control" id="firstName" name="FirstName" value="@Model.FirstName" required />

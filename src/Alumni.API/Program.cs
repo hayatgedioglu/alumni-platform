@@ -1,9 +1,14 @@
+using System.Security.Claims;
 using System.Text;
 using Alumni.API.Middlewares;
 using Alumni.Business.Services;
 using Alumni.DataAccess.Context;
 using Alumni.DataAccess.Repositories;
+using Alumni.Domain.Entities;
+using Alumni.Domain.Enums;
 using Alumni.Domain.Interfaces;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -29,16 +34,111 @@ builder.Services.AddScoped<AcademicianService>();
 builder.Services.AddSingleton<IInMemoryUserStore, InMemoryUserStore>();
 builder.Services.AddSingleton<IAnnouncementStore, InMemoryAnnouncementStore>();
 
-// ── JWT Authentication ────────────────────────────────────────────────
+// ── Policy Scheme Authentication (JWT Bearer + Cookie) ────────────────
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
 var secretKey = jwtSettings["SecretKey"]!;
+const string PolicySchemeName = "AlumniAuthScheme";
 
 builder.Services.AddAuthentication(options =>
 {
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultScheme = PolicySchemeName;
+    options.DefaultAuthenticateScheme = PolicySchemeName;
+    options.DefaultChallengeScheme = PolicySchemeName;
 })
-.AddJwtBearer(options =>
+.AddPolicyScheme(PolicySchemeName, "Bearer JWT or Cookie", options =>
+{
+    options.ForwardDefaultSelector = context =>
+    {
+        var authHeader = context.Request.Headers.Authorization.ToString();
+        if (!string.IsNullOrWhiteSpace(authHeader) &&
+            authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            return JwtBearerDefaults.AuthenticationScheme;
+        }
+
+        return CookieAuthenticationDefaults.AuthenticationScheme;
+    };
+})
+.AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
+{
+    options.Cookie.Name = "Alumni.Auth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.LoginPath = "/Account/Login";
+    options.LogoutPath = "/Account/Logout";
+    options.AccessDeniedPath = "/Account/AccessDenied";
+    options.ExpireTimeSpan = TimeSpan.FromHours(12);
+    options.SlidingExpiration = true;
+
+    options.Events = new CookieAuthenticationEvents
+    {
+        // Kullanıcı pasifleştirildiyse veya rolü değiştiyse oturumu veritabanıyla senkronize tut
+        OnValidatePrincipal = async context =>
+        {
+            var userIdStr = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!int.TryParse(userIdStr, out var userId))
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                return;
+            }
+
+            var userRepo = context.HttpContext.RequestServices.GetRequiredService<IUserRepository>();
+            var dbUser = await userRepo.GetByIdAsync(userId);
+            if (dbUser == null || !dbUser.IsActive)
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                return;
+            }
+
+            var currentRole = context.Principal?.FindFirstValue(ClaimTypes.Role);
+            var currentName = context.Principal?.FindFirstValue(ClaimTypes.Name);
+            var expectedName = $"{dbUser.FirstName} {dbUser.LastName}";
+
+            if (!string.Equals(currentRole, dbUser.Role.ToString(), StringComparison.Ordinal) ||
+                !string.Equals(currentName, expectedName, StringComparison.Ordinal))
+            {
+                var updatedClaims = new List<Claim>
+                {
+                    new(ClaimTypes.NameIdentifier, dbUser.Id.ToString()),
+                    new(ClaimTypes.Name, expectedName),
+                    new(ClaimTypes.GivenName, dbUser.FirstName),
+                    new(ClaimTypes.Surname, dbUser.LastName),
+                    new(ClaimTypes.Email, dbUser.Email),
+                    new(ClaimTypes.Role, dbUser.Role.ToString())
+                };
+                var newIdentity = new ClaimsIdentity(updatedClaims, CookieAuthenticationDefaults.AuthenticationScheme);
+                context.ReplacePrincipal(new ClaimsPrincipal(newIdentity));
+                context.ShouldRenew = true;
+            }
+        },
+        // /api isteklerinde HTML yönlendirme yerine 401/403 döndür
+        OnRedirectToLogin = context =>
+        {
+            if (context.Request.Path.StartsWithSegments("/api"))
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            }
+
+            context.Response.Redirect(context.RedirectUri);
+            return Task.CompletedTask;
+        },
+        OnRedirectToAccessDenied = context =>
+        {
+            if (context.Request.Path.StartsWithSegments("/api"))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Task.CompletedTask;
+            }
+
+            context.Response.Redirect(context.RedirectUri);
+            return Task.CompletedTask;
+        }
+    };
+})
+.AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
 {
     options.TokenValidationParameters = new TokenValidationParameters
     {
@@ -112,11 +212,28 @@ builder.Services.AddSwaggerGen(c =>
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
-// ── Otomatik Migration ────────────────────────────────────────────────
+// ── Otomatik Migration & Geliştirme Admin Seed ────────────────────────
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AlumniDbContext>();
     db.Database.Migrate();
+
+    // Veritabanında hiç Admin yoksa geliştirme ortamı için varsayılan Admin hesabını oluştur
+    var userRepo = scope.ServiceProvider.GetRequiredService<IUserRepository>();
+    var hasAdmin = await userRepo.ExistsAsync(u => u.Role == UserRole.Admin);
+    if (!hasAdmin)
+    {
+        await userRepo.AddAsync(new User
+        {
+            FirstName = "Sistem",
+            LastName = "Yöneticisi",
+            Email = "admin@alumni.local",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin123!"),
+            Role = UserRole.Admin,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        });
+    }
 }
 
 // ── Pipeline ──────────────────────────────────────────────────────────
@@ -135,7 +252,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(c =>
     {
         c.SwaggerEndpoint("/swagger/v1/swagger.json", "Alumni Platform API v1");
-        c.RoutePrefix = "swagger"; // Swagger UI /swagger adresindedir; ana kök / ise "ok" döner
+        c.RoutePrefix = "swagger"; // Swagger UI /swagger adresindedir
     });
 }
 
@@ -145,6 +262,7 @@ app.UseStaticFiles();
 app.UseCors("AlumniCorsPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseAuthGuard();
 
 app.MapControllers();
 

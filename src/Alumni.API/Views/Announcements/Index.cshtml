@@ -1,6 +1,7 @@
 @model IEnumerable<Alumni.Business.DTOs.Announcement.AnnouncementDto>
 @{
     ViewData["Title"] = "Duyurular";
+    var canManage = User.IsInRole("Admin") || User.IsInRole("Academician");
 }
 
 <div class="page-header">
@@ -12,62 +13,69 @@
         <h1 class="page-title">Duyurular</h1>
         <p class="page-subtitle">Üniversite, bölüm ve kariyer etkinliklerine dair güncel duyuruları takip edin.</p>
     </div>
-    <div class="page-actions">
-        <a href="/announcements/create" class="btn-al btn-al-primary">
-            <i class="bi bi-plus-lg" aria-hidden="true"></i>
-            <span>Yeni Duyuru</span>
-        </a>
-    </div>
+    @if (canManage)
+    {
+        <div class="page-actions">
+            <a href="/announcements/create" class="btn-al btn-al-primary">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                <span>Yeni Duyuru</span>
+            </a>
+        </div>
+    }
 </div>
 
 <div class="row g-4">
-    <!-- Hızlı Duyuru Ekle -->
-    <div class="col-lg-4">
-        <div class="al-card">
-            <div class="al-card-header">
-                <h2 class="al-card-title">
-                    <i class="bi bi-plus-circle text-primary" aria-hidden="true"></i>
-                    <span>Hızlı Duyuru Ekle</span>
-                </h2>
-            </div>
-            <div class="al-card-body">
-                <form method="post" action="/announcements">
-                    <div class="mb-3">
-                        <label for="title" class="al-form-label">Başlık <span class="required-mark" aria-hidden="true">*</span></label>
-                        <input type="text" class="form-control" id="title" name="Title" placeholder="Duyuru başlığı..." required />
-                    </div>
+    @if (canManage)
+    {
+        <!-- Hızlı Duyuru Ekle -->
+        <div class="col-lg-4">
+            <div class="al-card">
+                <div class="al-card-header">
+                    <h2 class="al-card-title">
+                        <i class="bi bi-plus-circle text-primary" aria-hidden="true"></i>
+                        <span>Hızlı Duyuru Ekle</span>
+                    </h2>
+                </div>
+                <div class="al-card-body">
+                    <form method="post" action="/announcements">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-3">
+                            <label for="title" class="al-form-label">Başlık <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input type="text" class="form-control" id="title" name="Title" placeholder="Duyuru başlığı..." required />
+                        </div>
 
-                    <div class="mb-3">
-                        <label for="author" class="al-form-label">Yayınlayan</label>
-                        <input type="text" class="form-control" id="author" name="Author" placeholder="Örn: Bölüm Başkanlığı" />
-                    </div>
+                        <div class="mb-3">
+                            <label for="author" class="al-form-label">Yayınlayan</label>
+                            <input type="text" class="form-control" id="author" name="Author" placeholder="Örn: Bölüm Başkanlığı" />
+                        </div>
 
-                    <div class="mb-3">
-                        <label for="category" class="al-form-label">Kategori</label>
-                        <select class="form-select" id="category" name="Category">
-                            <option value="Genel" selected>Genel</option>
-                            <option value="Etkinlik">Etkinlik</option>
-                            <option value="Kariyer">Kariyer</option>
-                            <option value="Akademik">Akademik</option>
-                        </select>
-                    </div>
+                        <div class="mb-3">
+                            <label for="category" class="al-form-label">Kategori</label>
+                            <select class="form-select" id="category" name="Category">
+                                <option value="Genel" selected>Genel</option>
+                                <option value="Etkinlik">Etkinlik</option>
+                                <option value="Kariyer">Kariyer</option>
+                                <option value="Akademik">Akademik</option>
+                            </select>
+                        </div>
 
-                    <div class="mb-4">
-                        <label for="content" class="al-form-label">İçerik <span class="required-mark" aria-hidden="true">*</span></label>
-                        <textarea class="form-control" id="content" name="Content" rows="3" placeholder="Duyuru detayları..." required></textarea>
-                    </div>
+                        <div class="mb-4">
+                            <label for="content" class="al-form-label">İçerik <span class="required-mark" aria-hidden="true">*</span></label>
+                            <textarea class="form-control" id="content" name="Content" rows="3" placeholder="Duyuru detayları..." required></textarea>
+                        </div>
 
-                    <button type="submit" class="btn-al btn-al-primary w-100">
-                        <i class="bi bi-megaphone" aria-hidden="true"></i>
-                        <span>Duyuruyu Yayımla</span>
-                    </button>
-                </form>
+                        <button type="submit" class="btn-al btn-al-primary w-100">
+                            <i class="bi bi-megaphone" aria-hidden="true"></i>
+                            <span>Duyuruyu Yayımla</span>
+                        </button>
+                    </form>
+                </div>
             </div>
         </div>
-    </div>
+    }
 
     <!-- Duyuru Listesi -->
-    <div class="col-lg-8">
+    <div class="@(canManage ? "col-lg-8" : "col-12")">
         <div class="al-card">
             <div class="al-card-header">
                 <h2 class="al-card-title">
@@ -123,14 +131,18 @@
                                             <a href="/announcements/details/@item.Id" class="btn-al btn-al-ghost btn-icon" aria-label="@item.Title duyurusunu görüntüle" title="Detay">
                                                 <i class="bi bi-eye" aria-hidden="true"></i>
                                             </a>
-                                            <a href="/announcements/edit/@item.Id" class="btn-al btn-al-ghost btn-icon" aria-label="@item.Title duyurusunu düzenle" title="Düzenle">
-                                                <i class="bi bi-pencil" aria-hidden="true"></i>
-                                            </a>
-                                            <form method="post" action="/announcements/delete/@item.Id" class="d-inline" onsubmit="return confirm('#@item.Id numaralı duyuruyu kalıcı olarak silmek istediğinize emin misiniz?');">
-                                                <button type="submit" class="btn-al btn-al-ghost-danger btn-icon" aria-label="@item.Title duyurusunu sil" title="Sil">
-                                                    <i class="bi bi-trash3" aria-hidden="true"></i>
-                                                </button>
-                                            </form>
+                                            @if (canManage)
+                                            {
+                                                <a href="/announcements/edit/@item.Id" class="btn-al btn-al-ghost btn-icon" aria-label="@item.Title duyurusunu düzenle" title="Düzenle">
+                                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                                </a>
+                                                <form method="post" action="/announcements/delete/@item.Id" class="d-inline" onsubmit="return confirm('#@item.Id numaralı duyuruyu kalıcı olarak silmek istediğinize emin misiniz?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <button type="submit" class="btn-al btn-al-ghost-danger btn-icon" aria-label="@item.Title duyurusunu sil" title="Sil">
+                                                        <i class="bi bi-trash3" aria-hidden="true"></i>
+                                                    </button>
+                                                </form>
+                                            }
                                         </div>
                                     </td>
                                 </tr>

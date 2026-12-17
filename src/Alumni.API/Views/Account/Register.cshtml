@@ -1,0 +1,120 @@
+@model Alumni.API.Models.RegisterViewModel
+@{
+    ViewData["Title"] = "Kayıt Ol";
+}
+
+<div class="page-header">
+    <div>
+        <div class="page-eyebrow">
+            <i class="bi bi-person-plus-fill" aria-hidden="true"></i>
+            <span>Yeni Hesap</span>
+        </div>
+        <h1 class="page-title">Alumni Topluluğuna Katılın</h1>
+        <p class="page-subtitle">Mezun (Alumni) hesabınızı oluşturarak kariyer fırsatlarına başvurun ve profilinizi yönetin.</p>
+    </div>
+    <div class="page-actions">
+        <a href="/Account/Login" class="btn-al btn-al-secondary">
+            <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+            <span>Zaten Hesabım Var</span>
+        </a>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="al-card">
+            <div class="al-card-header">
+                <h2 class="al-card-title">
+                    <i class="bi bi-person-vcard text-primary" aria-hidden="true"></i>
+                    <span>Kayıt Formu</span>
+                </h2>
+                <span class="al-badge al-badge-primary">Varsayılan Rol: Mezun</span>
+            </div>
+            <div class="al-card-body">
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="al-alert al-alert-danger" role="alert">
+                        <div class="al-alert-content">
+                            <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+                            <div>
+                                <strong>Lütfen formdaki hataları düzeltin:</strong>
+                                <div asp-validation-summary="ModelOnly"></div>
+                                @if (ViewData.ModelState.Values.Any(v => v.Errors.Count > 0))
+                                {
+                                    <ul class="mb-0 mt-1 ps-3">
+                                        @foreach (var err in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                                        {
+                                            <li>@err.ErrorMessage</li>
+                                        }
+                                    </ul>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <form method="post" action="/Account/Register" novalidate>
+                    @Html.AntiForgeryToken()
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label for="FirstName" class="al-form-label">Ad <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input type="text" class="form-control" id="FirstName" name="FirstName" value="@Model?.FirstName" placeholder="Örn: Deniz" autocomplete="given-name" required />
+                            @if (ViewData.ModelState[nameof(Model.FirstName)]?.Errors.Count > 0)
+                            {
+                                <span class="al-field-error">@ViewData.ModelState[nameof(Model.FirstName)]!.Errors[0].ErrorMessage</span>
+                            }
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="LastName" class="al-form-label">Soyad <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input type="text" class="form-control" id="LastName" name="LastName" value="@Model?.LastName" placeholder="Örn: Kaya" autocomplete="family-name" required />
+                            @if (ViewData.ModelState[nameof(Model.LastName)]?.Errors.Count > 0)
+                            {
+                                <span class="al-field-error">@ViewData.ModelState[nameof(Model.LastName)]!.Errors[0].ErrorMessage</span>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="Email" class="al-form-label">E-Posta Adresi <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input type="email" class="form-control" id="Email" name="Email" value="@Model?.Email" placeholder="ornek@universite.edu.tr" autocomplete="email" required />
+                        @if (ViewData.ModelState[nameof(Model.Email)]?.Errors.Count > 0)
+                        {
+                            <span class="al-field-error">@ViewData.ModelState[nameof(Model.Email)]!.Errors[0].ErrorMessage</span>
+                        }
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="Password" class="al-form-label">Şifre <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input type="password" class="form-control" id="Password" name="Password" autocomplete="new-password" aria-describedby="passwordHint" required />
+                        <span id="passwordHint" class="al-field-hint">En az 8 karakter olmalı, en az 1 harf ve 1 rakam içermelidir.</span>
+                        @if (ViewData.ModelState[nameof(Model.Password)]?.Errors.Count > 0)
+                        {
+                            <span class="al-field-error">@ViewData.ModelState[nameof(Model.Password)]!.Errors[0].ErrorMessage</span>
+                        }
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="ConfirmPassword" class="al-form-label">Şifre Tekrar <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input type="password" class="form-control" id="ConfirmPassword" name="ConfirmPassword" autocomplete="new-password" required />
+                        @if (ViewData.ModelState[nameof(Model.ConfirmPassword)]?.Errors.Count > 0)
+                        {
+                            <span class="al-field-error">@ViewData.ModelState[nameof(Model.ConfirmPassword)]!.Errors[0].ErrorMessage</span>
+                        }
+                    </div>
+
+                    <button type="submit" class="btn-al btn-al-primary w-100 btn-al-lg">
+                        <i class="bi bi-person-check-fill" aria-hidden="true"></i>
+                        <span>Hesabımı Oluştur</span>
+                    </button>
+                </form>
+            </div>
+            <div class="al-card-footer justify-content-center">
+                <span class="small text-muted">
+                    Zaten bir hesabınız var mı?
+                    <a href="/Account/Login" class="fw-semibold text-decoration-none">Giriş Yapın</a>
+                </span>
+            </div>
+        </div>
+    </div>
+</div>

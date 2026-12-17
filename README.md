@@ -278,3 +278,23 @@ Platformun görsel kimliği ve arayüz standartları iki temel dokümanda tanım
 * **[DESIGN.md](./DESIGN.md):** CSS değişken token'larını, bileşen kurallarını (navbar, footer, kartlar, formlar, tablolar, rozetler, uyarılar, boş durumlar), erişilebilirlik ilkelerini, responsive davranışları ve sayfa düzenlerini belgeler.
 
 [`src/Alumni.API/wwwroot/css/site.css`](./src/Alumni.API/wwwroot/css/site.css) dosyası bu tasarım sisteminin tek doğruluk kaynağıdır (`single source of truth`). `brand.md` ve `DESIGN.md`'de tanımlanan tüm renk, tipografi, boşluk, köşe yuvarlaklığı ve gölge token'larını `:root` CSS değişkenleri olarak barındırır; tüm Razor görünümleri (`Views/`) ve statik HTML sayfaları (`wwwroot/`) sayfa içi `<style>` blokları olmadan ortak `site.css` üzerinden aynı görsel bütünlüğü paylaşır.
+
+---
+
+## 🔐 Kimlik Doğrulama ve Roller
+
+Platform, web arayüzü ve REST API için **Policy Scheme** tabanlı çift kimlik doğrulama yapısı kullanır:
+
+* **Cookie + JWT Policy Scheme:** Gelen istekte `Authorization: Bearer ...` başlığı bulunuyorsa **JWT Bearer**, aksi halde **Cookie Authentication (`Alumni.Auth`)** şeması devreye girer. Tüm kullanıcılar SQLite veritabanında (`IUserRepository`) BCrypt şifre hash'i ile saklanır ve tüm web POST formları `[ValidateAntiForgeryToken]` ile korunur.
+* **`AuthGuardMiddleware`:** `Program.cs` pipeline'ında `UseAuthentication → UseAuthorization → AuthGuardMiddleware` sırasıyla çalışır. Korunan web sayfalarına (`/Admin`, `/Account/Profile`, `/applications`, ilan oluşturma ve başvuru sayfaları) giriş yapmadan erişenleri `/Account/Login?returnUrl=...` adresine, yetkisiz rollere sahip kullanıcıları `/Account/AccessDenied` sayfasına yönlendirir; `/api` isteklerine dokunmaz.
+* **Roller ve Yetkiler:** Sistemde **Ziyaretçi**, **Alumni (Mezun)**, **Academician (Akademisyen)** ve **Admin (Yönetici)** rolleri bulunur (ayrıntılı yetki matrisi için bkz. [`ddd.md`](./ddd.md)). Hem web (`/Account/Register`) hem API (`POST /api/auth/register`) kaydında rol her zaman varsayılan olarak `Alumni` atanır; pasif (`IsActive = false`) kullanıcılar giriş yapamaz.
+* **Kullanıcı ve Yönetim Sayfaları:**
+  * `/Account/Register`, `/Account/Login`, `/Account/Logout`, `/Account/AccessDenied`, `/Account/Profile` (profil düzenleme ve şifre değiştirme)
+  * `/applications` (Alumni için yalnızca kendi başvurularını gösteren **Başvurularım** görünümü)
+  * `/Admin` ve `/Admin/Users` (sadece `Admin` rolü için özet paneli, arama/filtre, rol değiştirme ve aktif/pasif yönetimi)
+
+> **Geliştirme Ortamı Test Hesabı (Sadece Geliştirme Ortamı İçin):**
+> Uygulama ilk açıldığında veritabanında hiç `Admin` hesabı yoksa otomatik olarak aşağıdaki geliştirme yöneticisi oluşturulur:
+> * **E-posta:** `admin@alumni.local`
+> * **Şifre:** `Admin123!`
+> *(Canlı/üretim ortamında bu hesabın şifresi mutlaka değiştirilmeli veya kaldırılmalıdır.)*

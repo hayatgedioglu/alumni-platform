@@ -150,3 +150,41 @@ Platformun güvenilirliği, izlenebilirliği ve hata izolasyonu için üç aşam
 3. **404 Route Guardian (`NotFoundGuardianMiddleware`):**
    * API istekleri için açıklayıcı `reason` içeren 404 JSON gövdesi döner.
    * Tarayıcı isteklerini otomatik olarak `/404` (`404.html`) hata sayfasına yönlendirir.
+
+4. **Auth Guard (`AuthGuardMiddleware`):**
+   * Web rotaları için oturum ve rol kontrolü yapar; korunan sayfalara giriş yapmadan gelenleri `/Account/Login?returnUrl=...` adresine, yetkisiz rolleri `/Account/AccessDenied` adresine yönlendirir.
+   * `/api` ile başlayan isteklere müdahale etmez (API tarafı JWT Bearer ile `401`/`403` döner).
+
+---
+
+## 8. Roller ve Yetkiler (Roles & Authorization)
+
+Platformda kimlik doğrulama ve yetkilendirme süreçleri **Role-Based Access Control (RBAC)** modeli üzerine kuruludur. Web arayüzü **Cookie Authentication**, REST API ise **JWT Bearer** ile korunur; `Authorization: Bearer` başlığı varsa JWT, yoksa Cookie şeması devreye girer (Policy Scheme).
+
+### A. Rol Tanımları
+
+| Rol | Enum Değeri | Tanım |
+|---|---|---|
+| **Ziyaretçi (Guest)** | *(Giriş yapmamış)* | Platforma henüz giriş yapmamış kullanıcıdır. Ana sayfa, açık iş/staj ilanları ve duyuruları salt-okunur görüntüleyebilir; kayıt olabilir veya giriş yapabilir. |
+| **Alumni (Mezun)** | `UserRole.Alumni (1)` | Sisteme kayıt olan kullanıcıların varsayılan rolüdür. İş/staj ilanlarına başvurabilir, kendi başvurularını (`Başvurularım`) takip edebilir ve kendi profil/şifre bilgilerini yönetebilir. |
+| **Academician (Akademisyen)** | `UserRole.Academician (2)` | Üniversite öğretim elemanlarını temsil eder. Duyuru oluşturabilir/düzenleyebilir/silebilir, yeni iş/staj ilanı ekleyebilir, mezun/kullanıcı listesini ve başvuruları görüntüleyebilir, kendi profilini yönetebilir. |
+| **Admin (Yönetici)** | `UserRole.Admin (0)` | Platformun en üst yetkili rolüdür. Tüm modüller üzerinde tam CRUD yetkisine ve `/Admin` yönetim paneline erişime sahiptir; kullanıcı rollerini değiştirebilir ve hesapları aktif/pasif yapabilir. |
+
+### B. Yetki Matrisi (Permission Matrix)
+
+| Modül | Ziyaretçi | Alumni (Mezun) | Academician (Akademisyen) | Admin (Yönetici) |
+|---|---|---|---|---|
+| **Duyurular** | Görüntüleme | Görüntüleme | Görüntüleme, Oluşturma, Düzenleme, Silme | Görüntüleme, Oluşturma, Düzenleme, Silme |
+| **İş İlanları** | Görüntüleme | Görüntüleme *(+ Başvuru)* | Görüntüleme, Oluşturma | Görüntüleme, Oluşturma, Düzenleme, Silme |
+| **Başvurular** | Erişim Yok | Kendi Başvurularını Görüntüleme, Oluşturma | Tümünü Görüntüleme, Oluşturma | Tümünü Görüntüleme, Oluşturma, Düzenleme, Silme |
+| **Kullanıcılar** | Erişim Yok | Sadece Kendi Profili (`/Account/Profile`) | Liste & Detay Görüntüleme + Kendi Profili | Tümünü Görüntüleme, Oluşturma, Düzenleme, Rol/Durum Yönetimi, Silme |
+| **Admin Paneli (`/Admin`)** | Erişim Yok *(Login'e yönlenir)* | Erişim Yok *(AccessDenied)* | Erişim Yok *(AccessDenied)* | Tam Erişim (Özet Paneli, Rol Değiştirme, Aktif/Pasif) |
+
+### C. İş ve Güvenlik Kuralları
+
+1. **Varsayılan Kayıt Rolü (`Alumni`):** Hem web (`/Account/Register`) hem API (`POST /api/auth/register`) üzerinden kayıt olan tüm kullanıcılar sistem tarafından otomatik olarak **`Alumni`** rolü ile oluşturulur. İstemci tarafından `Role = Admin` veya başka bir rol gönderilse dahi yoksayılır.
+2. **Admin Atama Yetkisi:** `Admin` rolü yalnızca ilk geliştirme seed mekanizması veya mevcut bir `Admin` tarafından `/Admin/Users` paneli üzerinden verilebilir.
+3. **Pasif Kullanıcı Kısıtı (`IsActive = false`):** Pasif durumdaki kullanıcılar ne web arayüzünden ne de API üzerinden giriş yapabilir. Aktif bir oturumu varken pasife alınan kullanıcının oturumu bir sonraki istekte otomatik olarak sonlandırılır.
+4. **Kendi Hesabını Koruma Kuralı:** Bir `Admin` kendi yönetici rolünü düşüremez ve kendi hesabını pasif duruma alamaz.
+5. **Claim Tabanlı İşlem Sahipliği:** İş başvurusu ve profil işlemleri her zaman giriş yapmış kullanıcının kimlik bilgilerinden (`ClaimTypes.NameIdentifier`) alınır; form veya istemci gövdesinden kullanıcı ID'si kabul edilmez.
+6. **CSRF ve Şifre Güvenliği:** Tüm web POST formları `[ValidateAntiForgeryToken]` ile korunur; şifreler en az 8 karakter, en az 1 harf ve 1 rakam kuralına tabidir ve veritabanında **BCrypt** ile hash'lenerek saklanır.
